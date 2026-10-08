@@ -1,6 +1,6 @@
 'use strict';
 // Çevrimdışı çalışma. Dosya değişince SURUM'u artır ki tabletler yeni sürümü alsın.
-const SURUM = 'op-v2';
+const SURUM = 'op-v3';
 const DOSYALAR = [
   './', 'index.html', 'stil.css', 'manifest.webmanifest',
   'js/ses.js', 'js/app.js', 'js/oyun-cizim.js', 'js/oyun-matematik.js', 'js/oyun-hafiza.js',
@@ -20,16 +20,17 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Önce önbellekten aç (hızlı + internetsiz), arkada güncelle
+// İnternet varsa her zaman sunucudaki güncel dosya (yükleme anında tablete yansısın);
+// yoksa son indirilen kopya. Önce-önbellek yapılırsa güncelleme ancak ikinci açılışta görünür.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    caches.open(SURUM).then(c => c.match(e.request, { ignoreSearch: true }).then(eski => {
-      const yeni = fetch(e.request).then(cevap => {
-        if (cevap.ok) c.put(e.request, cevap.clone());
-        return cevap;
-      }).catch(() => eski);
-      return eski || yeni;
-    }))
+    fetch(e.request).then(cevap => {
+      if (cevap.ok) {
+        const kopya = cevap.clone();
+        caches.open(SURUM).then(c => c.put(e.request, kopya));
+      }
+      return cevap;
+    }).catch(() => caches.open(SURUM).then(c => c.match(e.request, { ignoreSearch: true })))
   );
 });
