@@ -368,6 +368,33 @@ button { font-family: inherit; border: 0; cursor: pointer; color: inherit; backg
 .yapboz.dikey .yapboz-ornek { width: 110px; }
 .yapboz-yan .buyuk-btn { font-size: 20px; padding: 12px 22px; }
 
+/* ---------- Bloklar ---------- */
+.blok { height: 100%; display: flex; flex-direction: column; gap: 8px; }
+.blok-ust { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.blok-ust .arac.secili { background: #ff7675; }
+.blok-model { height: 64px; width: 96px; background: #fff; border-radius: 14px; padding: 4px; box-shadow: 0 3px 0 rgba(0, 0, 0, .12); margin-left: auto; }
+.blok-model svg { width: 100%; height: 100%; display: block; }
+.blok-tahta-alan { flex: 1; min-height: 0; display: flex; }
+.blok-tahta { width: 100%; height: 100%; touch-action: none; }
+.blok-tahta .noktalar { fill: rgba(45, 52, 54, .25); }
+.blok-parcalar {
+  display: flex; gap: 6px; overflow-x: auto; justify-content: center; flex-wrap: wrap;
+  background: rgba(255, 255, 255, .55); border-radius: 18px; padding: 6px;
+}
+.blok-parca {
+  height: 54px; min-width: 54px; padding: 4px 6px; border-radius: 14px; background: #fff;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .12); touch-action: none;
+}
+.blok-parca svg { height: 100%; width: auto; display: block; pointer-events: none; }
+.blok-parca[data-i="7"] { min-width: 44px; }
+.blok-parca.secili { background: var(--sari); transform: translateY(2px); }
+.blok .renkler { padding: 6px; }
+.blok .renk { width: 42px; height: 42px; }
+.blok-onizleme { display: block; width: 100%; aspect-ratio: 1; background: #f1f2f6; border-radius: 14px; padding: 6px; }
+.blok-onizleme svg { width: 100%; height: 100%; display: block; }
+.beyaz-yazi { color: #fff; font-weight: 800; }
+@media (orientation: portrait) { .ana { grid-template-columns: repeat(4, 1fr); } }
+
 @media (max-height: 640px) {
   .arac { width: 46px; height: 46px; font-size: 24px; }
   .renk { width: 40px; height: 40px; }

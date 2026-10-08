@@ -1,10 +1,10 @@
 'use strict';
 // Çevrimdışı çalışma. Dosya değişince SURUM'u artır ki tabletler yeni sürümü alsın.
-const SURUM = 'op-v3';
+const SURUM = 'op-v4';
 const DOSYALAR = [
   './', 'index.html', 'stil.css', 'manifest.webmanifest',
   'js/ses.js', 'js/app.js', 'js/oyun-cizim.js', 'js/oyun-matematik.js', 'js/oyun-hafiza.js',
-  'js/oyun-harf.js', 'js/oyun-sekil.js', 'js/oyun-saat.js', 'js/oyun-labirent.js', 'js/oyun-muzik.js', 'js/oyun-yapboz.js',
+  'js/oyun-harf.js', 'js/oyun-sekil.js', 'js/oyun-saat.js', 'js/oyun-labirent.js', 'js/oyun-muzik.js', 'js/oyun-yapboz.js', 'js/oyun-blok.js',
   'ikon/ikon-180.png', 'ikon/ikon-192.png', 'ikon/ikon-512.png',
 ];
 
