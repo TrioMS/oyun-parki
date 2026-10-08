@@ -2,6 +2,7 @@
 // Kabuk: ana ekran, gezinme, yıldızlar, kutlama. Her oyun OP.kaydet() ile eklenir:
 //   { id, ad, emoji, renk, baslat(el) -> temizle() }
 const OP = {
+  isim: 'Ilgaz',
   oyunlar: [],
   temizle: null,
   acikId: '',
@@ -43,12 +44,14 @@ const OP = {
     k.innerHTML = `<div class="konfeti">${konfeti}</div>
       <div class="kutlama-kart">
         <div class="kutlama-em">🏆</div>
+        <div class="kutlama-isim">Bravo ${OP.isim}!</div>
         <div class="kutlama-yazi">${mesaj}</div>
         ${yildiz ? `<div class="kutlama-yildiz">+${yildiz} ⭐</div>` : ''}
         <button class="buyuk-btn bas" id="k-tamam">Tamam</button>
       </div>`;
     k.classList.remove('gizli');
     Ses.kazan();
+    setTimeout(() => Ses.soyle(`Bravo ${OP.isim}!`), 600);
     if (yildiz) OP.yildizEkle(yildiz);
     document.getElementById('k-tamam').onclick = () => {
       Ses.tik();
@@ -75,7 +78,7 @@ function oyunuKapat() {
 function evAc() {
   oyunuKapat();
   OP.acikId = '';
-  document.getElementById('baslik').textContent = 'Oyun Parkı';
+  document.getElementById('baslik').textContent = `Merhaba ${OP.isim}! 👋`;
   document.getElementById('geri').classList.add('gizli');
   const ekran = document.getElementById('ekran');
   ekran.innerHTML = `<div class="ana">${OP.oyunlar.map(o =>

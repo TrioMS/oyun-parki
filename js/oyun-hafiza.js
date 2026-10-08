@@ -53,6 +53,7 @@
 
     const alan = st.el.querySelector('.kart-alan');
     const izgara = st.el.querySelector('.kartlar');
+    boyutla(alan, izgara, kartlar.length);
     gozcu = new ResizeObserver(() => boyutla(alan, izgara, kartlar.length));
     gozcu.observe(alan);
     izgara.addEventListener('click', e => {

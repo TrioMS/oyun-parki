@@ -39,6 +39,12 @@ const Ses = (() => {
       ton(784, 0.12, 0.25);
     },
     yanlis() { if (this.acik()) ton(200, 0, 0.25, 'square', 0.06); },
+    // Ksilofon tınısı: temel ton + hafif üst ses, hızlı sönüm
+    nota(frekans, sure = 0.6) {
+      if (!this.acik()) return;
+      ton(frekans, 0, sure, 'sine', 0.3);
+      ton(frekans * 4, 0, sure * 0.3, 'sine', 0.05);
+    },
     kazan() {
       if (!this.acik()) return;
       [523, 659, 784, 1047].forEach((f, i) => ton(f, i * 0.12, 0.3));
