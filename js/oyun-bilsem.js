@@ -1,0 +1,800 @@
+'use strict';
+// BİLSEM hazırlık: hazırlık kaynaklarının 1. sınıf için saydığı görsel soru tipleri.
+// MEB tablet sınavının resmî biçimi yayımlanmıyor; prova, kaynakların ortak anlattığı kurallara göre kuruldu:
+// ekranda yazı yok, soru üstte / seçenekler altta, dokunmak cevaplar, geri dönüş yok,
+// soru süreli (son 10 sn sağ üstte), süre bitince otomatik geçiş, başta örnek sorular.
+// Her soru üreteçle oluşturulur: { soru: html, secenek: [svg], dogru: sıra }
+(function () {
+  const RENK = ['#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#ff8c1a'];
+  const SEKILLER = ['daire', 'kare', 'ucgen', 'yildiz', 'kalp', 'arti'];
+  const TIPLER = {
+    oruntu: { ad: 'Örüntü', em: '🔁', yonerge: 'Sıradaki şekil hangisi?' },
+    matris: { ad: 'Matris', em: '🔲', yonerge: 'Soru işaretinin yerine hangisi gelmeli?' },
+    benzesim: { ad: 'Benzeşim', em: '↔️', yonerge: 'İlk iki şekil nasıl değiştiyse, soru işaretinin yerine hangisi gelir?' },
+    farkli: { ad: 'Farklı Olan', em: '👀', yonerge: 'Diğerlerinden farklı olan hangisi?' },
+    yansima: { ad: 'Yansıma', em: '🪞', yonerge: 'Şeklin aynadaki görüntüsü hangisi?' },
+    golge: { ad: 'Gölge', em: '🌑', yonerge: 'Bu şeklin gölgesi hangisi?' },
+    kup: { ad: 'Küp Sayma', em: '🧊', yonerge: 'Burada kaç küp var? Arkada saklananları da say.' },
+    desen: { ad: 'Desen Tamamlama', em: '🧩', yonerge: 'Boşluğa hangi parça gelmeli?' },
+    sifre: { ad: 'Şifreleme', em: '🔐', yonerge: 'Her şeklin bir sayısı var. Alttaki şekillerin şifresi hangisi?' },
+    denge: { ad: 'Figürsel Eşitlik', em: '⚖️', yonerge: 'Teraziler dengede. Soru işaretinin yerine hangisi gelmeli?' },
+    gorunum: { ad: 'Küp Görünüm', em: '👁️', yonerge: 'Bu yapıya tam yukarıdan bakınca nasıl görünür?' },
+  };
+  const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
+
+  // Yanlış cevapta doğrunun mantığını anlatmak için adlar
+  const RENK_AD = { '#e74c3c': 'kırmızı', '#3498db': 'mavi', '#f1c40f': 'sarı', '#2ecc71': 'yeşil', '#9b59b6': 'mor', '#ff8c1a': 'turuncu' };
+  const SEKIL_AD = { daire: 'daire', kare: 'kare', ucgen: 'üçgen', yildiz: 'yıldız', kalp: 'kalp', arti: 'artı', ok: 'ok' };
+  const YON_AD = { 0: 'yukarıyı', 45: 'sağ üstü', 90: 'sağı', 135: 'sağ altı', 180: 'aşağıyı', 225: 'sol altı', 270: 'solu', 315: 'sol üstü' };
+  const BOY_AD = { 0.55: 'küçük', 0.8: 'orta boy', 1.05: 'büyük' };
+  const MEYVE_AD = { '🍉': 'karpuz', '🍍': 'ananas', '🍌': 'muz', '🍎': 'elma', '🍓': 'çilek', '🥕': 'havuç', '🍒': 'kiraz' };
+  const donus = a => (a === 180 ? 'yarım tur' : a === 90 ? 'çeyrek tur saat yönünde' : a === 270 ? 'çeyrek tur saatin tersine' : `${a} derece`);
+  function ad(f) {
+    if (f.n) return `${f.n} nokta`;
+    if (f.s === 'ok') return `${RENK_AD[f.r]}, ${YON_AD[(f.d || 0) % 360]} gösteren ok`;
+    return `${f.b ? BOY_AD[f.b] + ' ' : ''}${RENK_AD[f.r]} ${SEKIL_AD[f.s]}${f.ic ? `, içinde ${RENK_AD[f.ic.r]} ${SEKIL_AD[f.ic.s]}` : ''}`;
+  }
+
+  // ---------- Çizim yardımcıları ----------
+  function cokgen(n, r, bas = -90, ic = 0) {
+    const k = ic ? n * 2 : n;
+    return Array.from({ length: k }, (_, i) => {
+      const rr = ic && i % 2 ? ic : r, a = (bas + i * 360 / k) * Math.PI / 180;
+      return `${(50 + rr * Math.cos(a)).toFixed(1)},${(52 + rr * Math.sin(a)).toFixed(1)}`;
+    }).join(' ');
+  }
+  function sekil(s, r) {
+    const f = `fill="${r}" stroke="#2d3436" stroke-width="2.5" stroke-linejoin="round"`;
+    switch (s) {
+      case 'daire': return `<circle cx="50" cy="50" r="31" ${f}/>`;
+      case 'kare': return `<rect x="21" y="21" width="58" height="58" rx="3" ${f}/>`;
+      case 'ucgen': return `<polygon points="50,16 85,80 15,80" ${f}/>`;
+      case 'yildiz': return `<polygon points="${cokgen(5, 35, -90, 15)}" ${f}/>`;
+      case 'kalp': return `<path d="M50 81C26 65 13 49 21 32C29 18 46 20 50 34C54 20 71 18 79 32C87 49 74 65 50 81Z" ${f}/>`;
+      case 'arti': return `<path d="M40 18h20v22h22v20h-22v22h-20v-22h-22v-20h22z" ${f}/>`;
+      case 'ok': return `<path d="M50 14L80 46H61V86H39V46H20Z" ${f}/>`;
+    }
+    return '';
+  }
+  const NOKTA_YER = {
+    1: [[50, 50]], 2: [[32, 32], [68, 68]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[30, 30], [70, 30], [30, 70], [70, 70]],
+    5: [[30, 30], [70, 30], [50, 50], [30, 70], [70, 70]], 6: [[30, 26], [70, 26], [30, 50], [70, 50], [30, 74], [70, 74]],
+    7: [[30, 26], [70, 26], [30, 50], [50, 50], [70, 50], [30, 74], [70, 74]],
+    8: [[26, 26], [50, 26], [74, 26], [26, 50], [74, 50], [26, 74], [50, 74], [74, 74]],
+    9: [[26, 26], [50, 26], [74, 26], [26, 50], [50, 50], [74, 50], [26, 74], [50, 74], [74, 74]],
+  };
+
+  // Figür: { s, r, d(dönüş), b(boy), ic:{s,r} } | { n(nokta sayısı), r } | { p(poliomino), siluet }
+  function fig(f) {
+    if (f.p) return poliSvg(f.p, f.siluet);
+    if (f.n) return `<rect x="10" y="10" width="80" height="80" rx="10" fill="#fff" stroke="#2d3436" stroke-width="2"/>` +
+      NOKTA_YER[f.n].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="${f.r}" stroke="#2d3436" stroke-width="1.5"/>`).join('');
+    let ic = sekil(f.s, f.r);
+    if (f.ic) ic += `<g transform="translate(50 52) scale(.42) translate(-50 -50)">${sekil(f.ic.s, f.ic.r)}</g>`;
+    return `<g transform="rotate(${f.d || 0} 50 50) translate(50 50) scale(${f.b || 1}) translate(-50 -50)">${ic}</g>`;
+  }
+  function anahtar(f) {
+    if (f.p) return 'P' + pAnahtar(f.p) + (f.siluet ? 's' : '');
+    if (f.n) return 'N' + f.n + f.r;
+    return [f.s, f.r, (f.d || 0) % 360, f.b || 1, f.ic ? f.ic.s + f.ic.r : ''].join('|');
+  }
+  const svg = (ic, vb = '0 0 100 100') => `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet">${ic}</svg>`;
+  const kutu = (ic, vb) => `<div class="bs-kutu">${svg(ic, vb)}</div>`;
+  const BOS = '<div class="bs-kutu bs-bos">?</div>';
+  const OK = '<div class="bs-ok">➜</div>';
+
+  // Doğru + aday listesinden (sırayla öncelikli gruplar) birbirinden farklı n seçenek
+  function secenekKur(dogru, gruplar, n = 4) {
+    const gorulen = new Set([anahtar(dogru)]), yanlis = [];
+    for (const g of gruplar) {
+      for (const a of OP.karistir(g.slice())) {
+        if (yanlis.length >= n - 1) break;
+        const k = anahtar(a);
+        if (!gorulen.has(k)) { gorulen.add(k); yanlis.push(a); }
+      }
+    }
+    if (yanlis.length < n - 1) return null;
+    const hepsi = OP.karistir([dogru, ...yanlis]);
+    return { secenek: hepsi.map(f => svg(fig(f))), dogru: hepsi.indexOf(dogru) };
+  }
+
+  function varyant(f) {
+    const v = [];
+    if (f.n) {
+      [f.n - 1, f.n + 1, f.n + 2, f.n - 2].filter(x => x >= 1 && x <= 9).forEach(n => v.push({ ...f, n }));
+      return v;
+    }
+    RENK.forEach(r => v.push({ ...f, r }));
+    SEKILLER.forEach(s => v.push({ ...f, s }));
+    if (f.s === 'ok') [45, 90, 135, 180, 270].forEach(a => v.push({ ...f, d: ((f.d || 0) + a) % 360 }));
+    if (f.b) [0.55, 0.8, 1.05].forEach(b => v.push({ ...f, b }));
+    if (f.ic) RENK.forEach(r => v.push({ ...f, ic: { ...f.ic, r } }));
+    return v;
+  }
+
+  // ---------- Poliomino (yansıma, döndürme, gölge) ----------
+  function pDonustur(p, fn) { return { ...p, h: p.h.map(([x, y]) => fn(x, y, p.N)) }; }
+  const pDon = p => pDonustur(p, (x, y, N) => [N - 1 - y, x]);
+  const pAyna = p => pDonustur(p, (x, y, N) => [N - 1 - x, y]);
+  const pDikey = p => pDonustur(p, (x, y, N) => [x, N - 1 - y]);
+  function pAnahtar(p) {
+    const mx = Math.min(...p.h.map(c => c[0])), my = Math.min(...p.h.map(c => c[1]));
+    return p.h.map(([x, y], i) => `${x - mx},${y - my}${i === p.nokta ? '*' : ''}`).sort().join(';');
+  }
+  function pUret(N, n, noktali) {
+    for (let t = 0; t < 400; t++) {
+      const h = [[Math.floor(N / 2), Math.floor(N / 2)]];
+      while (h.length < n) {
+        const [x, y] = OP.sec(h), [dx, dy] = OP.sec([[1, 0], [-1, 0], [0, 1], [0, -1]]);
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N || h.some(c => c[0] === nx && c[1] === ny)) continue;
+        h.push([nx, ny]);
+      }
+      const p = { N, h, nokta: noktali ? OP.rastgele(0, n - 1) : -1, r: OP.sec(RENK) };
+      const donler = [p, pDon(p), pDon(pDon(p)), pDon(pDon(pDon(p)))].map(pAnahtar);
+      // Dönünce kendine benzemeyen ve aynası hiçbir dönüşüne denk gelmeyen şekil
+      if (new Set(donler).size === 4 && !donler.includes(pAnahtar(pAyna(p)))) return p;
+    }
+    return null;
+  }
+  function poliSvg(p, siluet) {
+    const xs = p.h.map(c => c[0]), ys = p.h.map(c => c[1]);
+    const mx = Math.min(...xs), my = Math.min(...ys);
+    const w = Math.max(...xs) - mx + 1, hh = Math.max(...ys) - my + 1;
+    const c = Math.min(26, 80 / Math.max(w, hh));
+    const ox = 50 - w * c / 2, oy = 50 - hh * c / 2;
+    return p.h.map(([x, y], i) => {
+      const X = ox + (x - mx) * c, Y = oy + (y - my) * c;
+      if (siluet) return `<rect x="${X - 0.3}" y="${Y - 0.3}" width="${c + 0.6}" height="${c + 0.6}" fill="#2d3436"/>`;
+      const renk = p.renkler ? p.renkler[i] : p.r;
+      return `<rect x="${X}" y="${Y}" width="${c}" height="${c}" rx="2" fill="${renk}" stroke="#2d3436" stroke-width="1.8"/>` +
+        (i === p.nokta ? `<circle cx="${X + c / 2}" cy="${Y + c / 2}" r="${c * 0.22}" fill="#fff" stroke="#2d3436" stroke-width="1.5"/>` : '');
+    }).join('');
+  }
+
+  // ---------- Küpler ----------
+  const KS = 14, KA = KS * 0.866, KB = KS * 0.5;
+  function izoNokta(i, j, k) { return [(i - j) * KA, (i + j) * KB - k * KS]; }
+  function cerceve(noktalar) {
+    const xs = noktalar.map(p => p[0]), ys = noktalar.map(p => p[1]);
+    const x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4;
+    return `${x0.toFixed(1)} ${y0.toFixed(1)} ${(Math.max(...xs) - x0 + 4).toFixed(1)} ${(Math.max(...ys) - y0 + 4).toFixed(1)}`;
+  }
+  const yuz = (pts, renk) => `<polygon points="${pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="${renk}" stroke="#1e3799" stroke-width="0.7" stroke-linejoin="round"/>`;
+  function kupSvg(H) {
+    const G = H.length, parca = [], tum = [];
+    // Arkadan öne çiz: önde kalan küp arkadakinin üstüne biner
+    for (let t = 0; t <= 2 * G - 2; t++) {
+      for (let i = 0; i < G; i++) {
+        const j = t - i;
+        if (j < 0 || j >= G) continue;
+        for (let k = 0; k < H[i][j]; k++) {
+          const [X, Y] = izoNokta(i, j, k + 1);
+          const ust = [[X, Y], [X + KA, Y + KB], [X, Y + 2 * KB], [X - KA, Y + KB]];
+          const sol = [[X - KA, Y + KB], [X, Y + 2 * KB], [X, Y + 2 * KB + KS], [X - KA, Y + KB + KS]];
+          const sag = [[X, Y + 2 * KB], [X + KA, Y + KB], [X + KA, Y + KB + KS], [X, Y + 2 * KB + KS]];
+          parca.push(yuz(ust, '#a5d8ff') + yuz(sol, '#4dabf7') + yuz(sag, '#1c7ed6'));
+          tum.push(...ust, ...sol, ...sag);
+        }
+      }
+    }
+    return { ic: parca.join(''), vb: cerceve(tum) };
+  }
+  // Yukarıdan görünüm, küplerle aynı açıda baklava ızgara
+  function ustGorunumSvg(dolu, G) {
+    const parca = [], tum = [];
+    for (let i = 0; i < G; i++) {
+      for (let j = 0; j < G; j++) {
+        const [X, Y] = izoNokta(i, j, 0);
+        const ust = [[X, Y], [X + KA, Y + KB], [X, Y + 2 * KB], [X - KA, Y + KB]];
+        tum.push(...ust);
+        parca.push(dolu.has(`${i},${j}`) ? yuz(ust, '#1c7ed6') : `<polygon points="${ust.map(p => p.join(',')).join(' ')}" fill="#f1f3f5" stroke="#ced4da" stroke-width="0.6"/>`);
+      }
+    }
+    return svg(parca.join(''), cerceve(tum));
+  }
+
+  // ---------- Üreteçler (L = 1 kolay, 2 orta, 3 zor) ----------
+  const U = {};
+
+  U.oruntu = L => {
+    const S = OP.karistir(SEKILLER.slice()).slice(0, 3), R = OP.karistir(RENK.slice()).slice(0, 3);
+    const kur = OP.sec(L === 1 ? ['renk2', 'sekil2', 'sayi'] : L === 2 ? ['sekil3', 'don90', 'azal', 'renk3'] : ['iki', 'don45', 'boy']);
+    const yon = OP.sec([1, -1]), bas = OP.rastgele(1, 3);
+    const dizi = {
+      renk2: i => ({ s: S[0], r: R[i % 2] }),
+      sekil2: i => ({ s: S[i % 2], r: R[0] }),
+      sayi: i => ({ n: bas + i, r: R[0] }),
+      sekil3: i => ({ s: S[i % 3], r: R[i % 3] }),
+      renk3: i => ({ s: S[0], r: R[i % 3] }),
+      don90: i => ({ s: 'ok', r: R[0], d: (i * 90 * yon + 720) % 360 }),
+      azal: i => ({ n: 9 - i, r: R[0] }),
+      iki: i => ({ s: S[i % 2], r: R[i % 3] }),
+      don45: i => ({ s: 'ok', r: R[i % 2], d: (i * 45 * yon + 720) % 360 }),
+      boy: i => ({ s: S[0], r: R[i % 3], b: [0.55, 0.8, 1.05][i % 3] }),
+    }[kur];
+    const dogru = dizi(5);
+    const s = secenekKur(dogru, [[0, 1, 2, 3, 4].map(dizi), varyant(dogru)]);
+    if (!s) return null;
+    const yonAd = yon > 0 ? 'saat yönünde' : 'saatin tersine';
+    const kural = {
+      renk2: `Renkler sırayla tekrar ediyor: ${RENK_AD[R[0]]}, ${RENK_AD[R[1]]}, ${RENK_AD[R[0]]}, ${RENK_AD[R[1]]}…`,
+      sekil2: `Şekiller sırayla tekrar ediyor: ${SEKIL_AD[S[0]]}, ${SEKIL_AD[S[1]]}, ${SEKIL_AD[S[0]]}, ${SEKIL_AD[S[1]]}…`,
+      sayi: 'Her kutuda bir nokta fazla var.',
+      sekil3: `Üç şekil hep aynı sırayla tekrar ediyor: ${S.map(x => SEKIL_AD[x]).join(', ')}…`,
+      renk3: `Üç renk hep aynı sırayla tekrar ediyor: ${R.map(x => RENK_AD[x]).join(', ')}…`,
+      don90: `Ok her adımda çeyrek tur ${yonAd} dönüyor.`,
+      azal: 'Her kutuda bir nokta eksiliyor.',
+      iki: 'Şekiller ikişerli, renkler üçerli sırayla tekrar ediyor. Şekle ve renge ayrı ayrı bak.',
+      don45: `Ok her adımda biraz, yarım çeyrek tur ${yonAd} dönüyor. Renkler de sırayla değişiyor.`,
+      boy: 'Şekil küçük, orta, büyük diye sırayla büyüyor; renkler de sırayla değişiyor.',
+    }[kur];
+    return { soru: `<div class="bs-dizi">${[0, 1, 2, 3, 4].map(i => kutu(fig(dizi(i)))).join('')}${BOS}</div>`, ...s, aciklama: `${kural} Sıradaki: ${ad(dogru)}.` };
+  };
+
+  U.matris = L => {
+    const N = L === 1 ? 2 : 3;
+    const S = OP.karistir(SEKILLER.slice()).slice(0, N), R = OP.karistir(RENK.slice()).slice(0, N);
+    const tur = L === 3 ? 'latin' : L === 2 && Math.random() < 0.5 ? 'sutun' : 'duz';
+    const hucre = {
+      latin: (y, x) => ({ s: S[(y + x) % 3], r: R[(y + 2 * x) % 3] }),
+      sutun: (y, x) => ({ s: S[(y + x) % 3], r: R[x] }),
+      duz: (y, x) => ({ s: S[y], r: R[x] }),
+    }[tur];
+    const kural = {
+      latin: 'Her satırda ve her sütunda her şekil de her renk de yalnız bir kez var. Eksik olanı bul.',
+      sutun: 'Her sütunda renk aynı; her satırda üç şekil de birer kez var.',
+      duz: 'Her satırda şekil aynı, her sütunda renk aynı.',
+    }[tur];
+    const dogru = hucre(N - 1, N - 1);
+    const kombin = [];
+    S.forEach(s => R.forEach(r => kombin.push({ s, r })));
+    const sec = secenekKur(dogru, [kombin, varyant(dogru)]);
+    if (!sec) return null;
+    const izgara = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) izgara.push(y === N - 1 && x === N - 1 ? BOS : kutu(fig(hucre(y, x))));
+    return { soru: `<div class="bs-matris" style="--n:${N}">${izgara.join('')}</div>`, ...sec, aciklama: `${kural} Soru işaretine ${ad(dogru)} gelir.` };
+  };
+
+  U.benzesim = L => {
+    const R = OP.karistir(RENK.slice()), S = OP.karistir(SEKILLER.slice());
+    let A, B, C, D, adaylar;
+    const tur = OP.sec(L === 1 ? ['renk', 'boy'] : L === 2 ? ['don', 'icdis', 'sayi'] : ['ayna', 'cift']);
+    if (tur === 'renk') { A = { s: S[0], r: R[0] }; B = { s: S[0], r: R[1] }; C = { s: S[1], r: R[0] }; D = { s: S[1], r: R[1] }; }
+    if (tur === 'boy') { A = { s: S[0], r: R[0], b: 0.55 }; B = { s: S[0], r: R[0], b: 1.05 }; C = { s: S[1], r: R[1], b: 0.55 }; D = { s: S[1], r: R[1], b: 1.05 }; }
+    if (tur === 'don') {
+      const a = OP.sec([90, 180, 270]);
+      A = { s: 'ok', r: R[0], d: 0 }; B = { s: 'ok', r: R[0], d: a }; C = { s: 'ok', r: R[1], d: 90 }; D = { s: 'ok', r: R[1], d: (90 + a) % 360 };
+    }
+    if (tur === 'icdis') {
+      A = { s: S[0], r: R[0], ic: { s: S[1], r: R[1] } }; B = { s: S[0], r: R[1], ic: { s: S[1], r: R[0] } };
+      C = { s: S[2], r: R[2], ic: { s: S[3], r: R[3] } }; D = { s: S[2], r: R[3], ic: { s: S[3], r: R[2] } };
+    }
+    if (tur === 'sayi') { const k = OP.sec([1, 2]); A = { n: 2, r: R[0] }; B = { n: 2 + k, r: R[0] }; C = { n: 4, r: R[1] }; D = { n: 4 + k, r: R[1] }; }
+    if (tur === 'ayna') {
+      const p = pUret(3, 4, true), q = pUret(3, 4, true);
+      if (!p || !q) return null;
+      A = { p }; B = { p: pAyna(p) }; C = { p: q }; D = { p: pAyna(q) };
+      adaylar = [[{ p: q }, { p: pDon(q) }, { p: pDon(pDon(q)) }, { p: pDikey(q) }]];
+    }
+    if (tur === 'cift') {
+      const a = OP.sec([90, 180]);
+      A = { s: 'ok', r: R[0], d: 0 }; B = { s: 'ok', r: R[1], d: a }; C = { s: 'ok', r: R[2], d: 90 }; D = { s: 'ok', r: R[3], d: (90 + a) % 360 };
+      adaylar = [[{ ...D, r: R[2] }, { ...C, r: R[3] }, { ...D, d: 90 + 270 - a }]];
+    }
+    const sec = secenekKur(D, [...(adaylar || []), [C], varyant(D)]);
+    if (!sec) return null;
+    const fark = ((B.d || 0) - (A.d || 0) + 360) % 360;
+    const neden = {
+      renk: `Şekil aynı kalıyor, yalnız rengi değişiyor: ${RENK_AD[R[0]]} olan ${RENK_AD[R[1]]} oluyor.`,
+      boy: 'Şekil de rengi de aynı kalıyor, yalnız büyüyor.',
+      don: `Rengi aynı kalıyor, ok ${donus(fark)} dönüyor.`,
+      icdis: 'İçteki şeklin rengiyle dıştaki şeklin rengi yer değiştiriyor.',
+      sayi: `Renk aynı kalıyor, nokta sayısı ${(B.n || 0) - (A.n || 0)} artıyor.`,
+      ayna: 'Şekil aynadaki görüntüsü gibi sağ-sol ters çevriliyor.',
+      cift: `İki şey birden değişiyor: ok ${donus(fark)} dönüyor ve rengi değişiyor. Üçüncü okun rengi de ${RENK_AD[R[2]]} olandan ${RENK_AD[R[3]]} olana geçiyor.`,
+    }[tur];
+    const sonuc = D.p ? ' Üçüncü şekli de aynı biçimde ters çevir.' : ` Aynı değişikliği üçüncü şekle yapınca: ${ad(D)}.`;
+    return { soru: `<div class="bs-dizi">${kutu(fig(A))}${OK}${kutu(fig(B))}<div class="bs-ara"></div>${kutu(fig(C))}${OK}${BOS}</div>`, ...sec, aciklama: neden + sonuc };
+  };
+
+  U.farkli = L => {
+    let ayni, farkli, aciklama;
+    if (L === 1) {
+      const f = { s: OP.sec(SEKILLER), r: OP.sec(RENK) };
+      ayni = [f, f, f];
+      farkli = OP.sec(varyant(f).filter(v => anahtar(v) !== anahtar(f)));
+      aciklama = `Üç tanesi aynı: ${ad(f)}. Farklı olan ${farkli.s !== f.s ? `bir ${SEKIL_AD[farkli.s]}; şekli değişik` : `${RENK_AD[farkli.r]}; rengi değişik`}.`;
+    } else {
+      aciklama = L === 2
+        ? 'Üç şekil tıpatıp aynı. Farklı olan, aynadaki görüntüsü gibi sağ-sol ters çevrilmiş. Beyaz noktanın yerine bak.'
+        : 'Üç şekil aynı şeklin döndürülmüş hâli; çevirince üst üste gelirler. Farklı olan ters çevrilmiş; nasıl döndürsen de uymaz.';
+      const p = pUret(3, L === 2 ? 4 : 5, true);
+      if (!p) return null;
+      const donler = [p, pDon(p), pDon(pDon(p)), pDon(pDon(pDon(p)))];
+      // Orta: aynı duruşta üç kopya; zor: farklı dönmüş üç kopya. Farklı olan hep aynası.
+      ayni = L === 2 ? [p, p, p] : OP.karistir(donler.slice()).slice(0, 3);
+      farkli = L === 2 ? pAyna(p) : OP.sec(donler.map(pAyna));
+      ayni = ayni.map(q => ({ p: q }));
+      farkli = { p: farkli };
+    }
+    const hepsi = OP.karistir([...ayni, farkli]);
+    return { soru: '', secenek: hepsi.map(f => svg(fig(f))), dogru: hepsi.indexOf(farkli), aciklama };
+  };
+
+  U.yansima = L => {
+    const p = pUret(L === 3 ? 4 : 3, L === 1 ? 3 : L === 2 ? 4 : 6, true);
+    if (!p) return null;
+    const dogru = { p: pAyna(p) };
+    const sec = secenekKur(dogru, [[{ p }, { p: pDikey(p) }, { p: pDon(pDon(p)) }], [{ p: pDon(p) }, { p: pDon(pDon(pDon(p))) }]]);
+    if (!sec) return null;
+    const ayna = '<div class="bs-ayna"></div>';
+    return {
+      soru: `<div class="bs-dizi">${kutu(fig({ p }))}${ayna}${BOS}</div>`, ...sec,
+      aciklama: 'Aynada sağ ile sol yer değiştirir, üst ile alt aynı kalır. Sağdaki kareler sola, soldakiler sağa geçer; beyaz noktalı kare de karşı tarafa geçer.',
+    };
+  };
+
+  U.golge = L => {
+    const p = pUret(L === 3 ? 4 : 3, L === 1 ? 4 : L === 2 ? 5 : 6, false);
+    if (!p) return null;
+    p.renkler = p.h.map(() => OP.sec(RENK));
+    const siluet = q => ({ p: q, siluet: true });
+    const dogru = siluet(p);
+    // Kolayda başka şekillerin gölgeleri, zorlaştıkça aynı şeklin ters/dönmüş gölgeleri
+    const baska = [1, 2, 3].map(() => pUret(p.N, p.h.length, false)).filter(Boolean).map(siluet);
+    const ters = [pAyna(p), pDon(p), pDikey(p), pDon(pDon(p))].map(siluet);
+    const sec = secenekKur(dogru, L === 1 ? [baska, ters] : L === 2 ? [[ters[0]], baska, ters] : [ters, baska]);
+    if (!sec) return null;
+    return {
+      soru: `<div class="bs-dizi">${kutu(fig({ p }))}</div>`, ...sec,
+      aciklama: `Gölge, şeklin renksiz, simsiyah hâlidir; biçimi hiç değişmez. Şekil ${p.h.length} kareden oluşuyor. Karelerin yerine bak: ters çevrilmiş ya da döndürülmüş gölge uymaz.`,
+    };
+  };
+
+  U.kup = L => {
+    const G = L === 1 ? 2 : 3, maks = L === 1 ? 1 : L === 2 ? 2 : 3;
+    let H, top;
+    do {
+      H = Array.from({ length: G }, () => Array.from({ length: G }, () => OP.rastgele(0, maks)));
+      top = H.flat().reduce((a, b) => a + b, 0);
+    } while (top < (L === 1 ? 2 : 4) || top > (L === 1 ? 4 : L === 2 ? 8 : 12) || (L > 1 && Math.max(...H.flat()) < 2));
+    const k = kupSvg(H);
+    const sayilar = OP.karistir([top + 1, top - 1, top + 2, top - 2].filter(n => n > 0)).slice(0, 3);
+    const hepsi = OP.karistir([top, ...sayilar]);
+    return {
+      soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis">${svg(k.ic, k.vb)}</div></div>`,
+      secenek: hepsi.map(n => svg(`<text x="50" y="52" class="bs-rakam">${n}</text>`)), dogru: hepsi.indexOf(top),
+      aciklama: `Küpleri kule kule say: ${H.flat().filter(Boolean).join(' + ')} = ${top}. Üstteki küpün altında mutlaka bir küp vardır; görünmese de onu da say.`,
+    };
+  };
+
+  U.desen = L => {
+    const R = OP.karistir(RENK.slice()), S = OP.karistir(SEKILLER.slice());
+    const W = 6;
+    const kural = OP.sec(L === 1 ? ['yatay', 'dikey'] : L === 2 ? ['dama', 'capraz'] : ['capraz3', 'karo']);
+    const hucre = {
+      yatay: (x, y) => ({ r: R[y % 2] }), dikey: (x, y) => ({ r: R[x % 2] }),
+      dama: (x, y) => ({ r: R[(x + y) % 2] }), capraz: (x, y) => ({ r: R[(x + y) % 3] }),
+      capraz3: (x, y) => ({ r: R[(x + 2 * y) % 3] }),
+      karo: (x, y) => ({ r: '#fff', s: S[(x % 2) + 2 * (y % 2)], sr: R[(x % 2) + 2 * (y % 2)] }),
+    }[kural];
+    const C = 16;
+    const hc = (h, X, Y, c) => `<rect x="${X}" y="${Y}" width="${c}" height="${c}" fill="${h.r}" stroke="#fff" stroke-width="1"/>` +
+      (h.s ? `<g transform="translate(${X} ${Y}) scale(${c / 100})">${sekil(h.s, h.sr)}</g>` : '');
+    const hx = OP.rastgele(0, W - 2), hy = OP.rastgele(0, W - 2);
+    let ic = '';
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      if (x >= hx && x < hx + 2 && y >= hy && y < hy + 2) continue;
+      ic += hc(hucre(x, y), 2 + x * C, 2 + y * C, C);
+    }
+    ic += `<rect x="${2 + hx * C}" y="${2 + hy * C}" width="${2 * C}" height="${2 * C}" fill="#fff" stroke="#2d3436" stroke-width="1.5" stroke-dasharray="3 2"/>` +
+      `<text x="${2 + hx * C + C}" y="${2 + hy * C + C + 1}" class="bs-soru-isaret">?</text>`;
+    // Parça: 2x2 hücre dizisi
+    const parca = (fx, fy, donus) => {
+      const h = [];
+      for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) h.push(donus ? donus(hucre(fx + x, fy + y), x, y) : hucre(fx + x, fy + y));
+      return h;
+    };
+    const pAnah = h => h.map(c => c.r + (c.s || '') + (c.sr || '')).join('|');
+    const pSvg = h => svg(h.map((c, i) => hc(c, 10 + (i % 2) * 40, 10 + Math.floor(i / 2) * 40, 40)).join(''));
+    const dogru = parca(hx, hy);
+    const adaylar = [parca(hx + 1, hy), parca(hx, hy + 1), parca(hx + 1, hy + 1), parca(hx + 2, hy),
+      [dogru[1], dogru[0], dogru[3], dogru[2]], [dogru[2], dogru[3], dogru[0], dogru[1]],
+      dogru.map(c => ({ ...c, r: c.r === '#fff' ? c.r : R[(R.indexOf(c.r) + 1) % 3] })),
+      // Çeyrek döndürülmüş parça ve tek renk parçalar (iki renkli kolay desenlerde yeterli yanlış çıksın)
+      [dogru[2], dogru[0], dogru[3], dogru[1]], dogru.map(() => dogru[0]), dogru.map(() => dogru[3]),
+      [dogru[0], dogru[3], dogru[3], dogru[0]]];
+    const gorulen = new Set([pAnah(dogru)]), yanlis = [];
+    for (const a of OP.karistir(adaylar)) {
+      if (yanlis.length < 3 && !gorulen.has(pAnah(a))) { gorulen.add(pAnah(a)); yanlis.push(a); }
+    }
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([dogru, ...yanlis]);
+    const kuralAd = {
+      yatay: 'Her satır tek renk ve satırlar sırayla değişiyor.',
+      dikey: 'Her sütun tek renk ve sütunlar sırayla değişiyor.',
+      dama: 'Renkler dama tahtası gibi: bir o renk, bir bu renk.',
+      capraz: 'Renkler çapraz şeritler hâlinde sırayla gidiyor.',
+      capraz3: 'Renkler eğik şeritler hâlinde sırayla gidiyor.',
+      karo: 'Aynı dört şekilli kare tekrar tekrar diziliyor.',
+    }[kural];
+    return {
+      soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis">${svg(ic, `0 0 ${W * C + 4} ${W * C + 4}`)}</div></div>`, secenek: hepsi.map(pSvg), dogru: hepsi.indexOf(dogru),
+      aciklama: `${kuralAd} Boşluğun sağındaki, solundaki, üstündeki ve altındaki karelere bakıp deseni devam ettir.`,
+    };
+  };
+
+  U.sifre = L => {
+    const k = L === 1 ? 2 : L === 2 ? 3 : 4, uzun = L === 1 ? 2 : L === 2 ? 3 : 4;
+    const S = OP.karistir(SEKILLER.slice()).slice(0, k), R = OP.karistir(RENK.slice());
+    const rakam = OP.karistir([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, k);
+    let dizi;
+    do { dizi = Array.from({ length: uzun }, () => OP.rastgele(0, k - 1)); } while (new Set(dizi).size < Math.min(k, uzun));
+    const kod = dizi.map(i => rakam[i]).join('');
+    const kucuk = (i, x, y) => `<g transform="translate(${x} ${y}) scale(.36)">${sekil(S[i], R[i])}</g>`;
+    const anah = S.map((s, i) => `${kucuk(i, i * 60 + 2, 2)}<text x="${i * 60 + 46}" y="20" class="bs-kod">${rakam[i]}</text>`).join('');
+    const altSira = dizi.map((i, n) => kucuk(i, n * 40 + 2, 58)).join('');
+    const vb = `0 0 ${Math.max(k * 60, uzun * 40) + 4} 98`;
+    const ayrac = `<line x1="0" y1="50" x2="${Math.max(k * 60, uzun * 40) + 4}" y2="50" stroke="#ced4da" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+    // Yanlışlar: rakamların yeri değişmiş ya da bir rakam başkası
+    const adaylar = new Set();
+    for (let t = 0; t < 60 && adaylar.size < 6; t++) {
+      const d = [...kod];
+      if (Math.random() < 0.5 && d.length > 1) { const a = OP.rastgele(0, d.length - 1), b = (a + 1) % d.length; [d[a], d[b]] = [d[b], d[a]]; }
+      else d[OP.rastgele(0, d.length - 1)] = String(OP.sec(rakam.concat([OP.rastgele(1, 9)])));
+      const s = d.join('');
+      if (s !== kod) adaylar.add(s);
+    }
+    const yanlis = OP.karistir([...adaylar]).slice(0, 3);
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([kod, ...yanlis]);
+    return {
+      soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis">${svg(anah + ayrac + altSira, vb)}</div></div>`,
+      secenek: hepsi.map(s => svg(`<text x="50" y="52" class="bs-rakam ${s.length > 2 ? 'uzun' : ''}">${s}</text>`)), dogru: hepsi.indexOf(kod),
+      aciklama: `Alttaki şekilleri soldan sağa tek tek oku ve her birinin sayısını üstten bul: ${dizi.map(i => `${RENK_AD[R[i]]} ${SEKIL_AD[S[i]]} ${rakam[i]}`).join(', ')}. Sırayla yazınca şifre ${kod.split('').join(' ')} olur.`,
+    };
+  };
+
+  U.denge = L => {
+    const [A, B, C] = OP.karistir(['🍉', '🍍', '🍌', '🍎', '🍓', '🥕', '🍒']).slice(0, 3);
+    const teraziler = [], k1 = OP.sec([2, 3]);
+    let soruSol, cevapEm, cevap;
+    const a = MEYVE_AD[A], b = MEYVE_AD[B], c = MEYVE_AD[C];
+    let aciklama;
+    if (L === 1 || L === 2) {
+      const k = L === 1 ? 2 : k1;
+      teraziler.push([[A], Array(k).fill(B)]); soruSol = [A, A]; cevapEm = B; cevap = 2 * k;
+      aciklama = `Bir ${a}, ${k} ${b} ile dengede. İki ${a} için iki katı gerekir: ${k} + ${k} = ${cevap} ${b}.`;
+    } else {
+      teraziler.push([[A], [B, B]], [[B], [C, C]]); soruSol = [A]; cevapEm = C; cevap = 4;
+      aciklama = `Bir ${a}, 2 ${b} ediyor. Bir ${b} ise 2 ${c} ediyor. Yani bir ${a}: 2 + 2 = 4 ${c}.`;
+    }
+    const yaz = (ems, cx, y) => {
+      const sira = Math.ceil(ems.length / 4);
+      return ems.map((e, i) => {
+        const r = Math.floor(i / 4), n = Math.min(4, ems.length - r * 4), c = i % 4;
+        return `<text x="${cx + (c - (n - 1) / 2) * 15}" y="${y - (sira - 1 - r) * 15}" class="bs-em">${e}</text>`;
+      }).join('');
+    };
+    const terazi = (sol, sag) => svg(
+      `<polygon points="100,52 88,92 112,92" fill="#adb5bd"/><rect x="18" y="48" width="164" height="5" rx="2" fill="#495057"/>` +
+      `<path d="M22 53L50 80M78 53L50 80M122 53L150 80M178 53L150 80" stroke="#adb5bd" stroke-width="1.2" fill="none"/>` +
+      `<ellipse cx="50" cy="80" rx="30" ry="5" fill="#868e96"/><ellipse cx="150" cy="80" rx="30" ry="5" fill="#868e96"/>` +
+      yaz(sol, 50, 70) + (sag === '?' ? `<text x="150" y="70" class="bs-soru-isaret">?</text>` : yaz(sag, 150, 70)), '0 0 200 96');
+    const grup = n => svg(yaz(Array(n).fill(cevapEm), 50, 50 + (Math.ceil(n / 4) - 1) * 8).replace(/class="bs-em"/g, 'class="bs-em buyuk"'));
+    const sayilar = OP.karistir([cevap - 1, cevap + 1, cevap - 2, cevap + 2].filter(n => n > 0)).slice(0, 3);
+    const hepsi = OP.karistir([cevap, ...sayilar]);
+    return {
+      soru: `<div class="bs-dizi">${teraziler.map(([s, g]) => `<div class="bs-kutu bs-genis">${terazi(s, g)}</div>`).join('')}<div class="bs-kutu bs-genis bs-vurgu">${terazi(soruSol, '?')}</div></div>`,
+      secenek: hepsi.map(grup), dogru: hepsi.indexOf(cevap), aciklama,
+    };
+  };
+
+  U.gorunum = L => {
+    const G = L === 1 ? 2 : 3, maks = L === 1 ? 2 : 3;
+    const anah = s => [...s].sort().join(';');
+    for (let t = 0; t < 200; t++) {
+      const H = Array.from({ length: G }, () => Array.from({ length: G }, () => (Math.random() < 0.55 ? OP.rastgele(1, maks) : 0)));
+      const dolu = new Set();
+      H.forEach((sat, i) => sat.forEach((h, j) => { if (h) dolu.add(`${i},${j}`); }));
+      if (dolu.size < 2 || dolu.size === G * G) continue;
+      const cevir = fn => new Set([...dolu].map(a => { const [i, j] = a.split(',').map(Number); return fn(i, j).join(','); }));
+      const adaylar = [cevir((i, j) => [j, i]), cevir((i, j) => [G - 1 - j, i]), cevir((i, j) => [G - 1 - i, G - 1 - j])];
+      // Bir hücre eksik ya da fazla olan görünüm
+      for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) {
+        const s = new Set(dolu), a = `${i},${j}`;
+        if (s.has(a)) s.delete(a); else s.add(a);
+        if (s.size) adaylar.push(s);
+      }
+      const gorulen = new Set([anah(dolu)]), yanlis = [];
+      for (const a of [...OP.karistir(adaylar.slice(0, 3)), ...OP.karistir(adaylar.slice(3))]) {
+        if (yanlis.length < 3 && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
+      }
+      if (yanlis.length < 3) continue;
+      const k = kupSvg(H), hepsi = OP.karistir([dolu, ...yanlis]);
+      return {
+        soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis bs-goz">${svg(k.ic, k.vb)}<span>👁️</span></div></div>`,
+        secenek: hepsi.map(s => ustGorunumSvg(s, G)), dogru: hepsi.indexOf(dolu),
+        aciklama: `Tam yukarıdan bakınca her kulenin yalnız tepesi görünür; kaç katlı olduğu fark etmez. Yapıda ${dolu.size} kule var, yani ${dolu.size} kare boyalı olmalı. Boş yerler beyaz kalır.`,
+      };
+    }
+    return null;
+  };
+
+  function uret(tip, L) {
+    for (let t = 0; t < 30; t++) {
+      const s = U[tip](L);
+      if (s) return { ...s, tip, L };
+    }
+    return uret('oruntu', 1);
+  }
+
+  // ---------- Ekranlar ----------
+  let st;
+
+  function bekle(fn, ms) { st.zamanlar.push(setTimeout(fn, ms)); }
+  function durdur() {
+    st.zamanlar.forEach(clearTimeout);
+    st.zamanlar = [];
+    clearInterval(st.sayac);
+    if (window.speechSynthesis) speechSynthesis.cancel();
+  }
+
+  function soruEkrani(s, ust) {
+    return `<div class="bs ${st.sinav ? 'bs-sinav' : ''}">
+      <div class="bs-ust">${ust}<button class="yuvarlak oku" aria-label="Oku">🔈</button><div class="bs-sure gizli"></div></div>
+      ${s.soru ? `<div class="bs-soru">${s.soru}</div>` : ''}
+      <div class="bs-secenekler ${s.soru ? '' : 'yalniz'}">${s.secenek.map((x, i) => `<button class="bs-secenek" data-i="${i}">${x}</button>`).join('')}</div>
+    </div>`;
+  }
+
+  // Yanlışta doğruyu yak, mantığını yaz ve sesli oku; Devam'a basınca sürdür
+  function aciklamaGoster(s, secilen, devam, onEk = '') {
+    st.el.querySelectorAll('.bs-secenek').forEach(x => {
+      x.disabled = true;
+      if (+x.dataset.i === s.dogru) x.classList.add('dogru');
+      else if (+x.dataset.i === secilen) x.classList.add('yanlis');
+    });
+    const metin = onEk + s.aciklama;
+    const kutuEl = document.createElement('div');
+    kutuEl.className = 'bs-aciklama';
+    kutuEl.innerHTML = `<p>💡 ${metin}</p><div><button class="yuvarlak" aria-label="Tekrar oku">🔈</button><button class="buyuk-btn bas">Devam ▶</button></div>`;
+    st.el.querySelector('.bs').appendChild(kutuEl);
+    kutuEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    kutuEl.querySelector('.yuvarlak').onclick = () => Ses.soyle(metin);
+    kutuEl.querySelector('.buyuk-btn').onclick = () => { Ses.tik(); devam(); };
+    Ses.soyle(metin);
+  }
+
+  // ---- Alıştırma: tip seç, 8 soru, anında geri bildirim ----
+  function alistirmaMenu() {
+    durdur();
+    const sev = st.seviye;
+    st.el.innerHTML = `<div class="secim">
+      <h2>Hangi soru tipini çalışalım?</h2>
+      <div class="segment">${['Kolay', 'Orta', 'Zor'].map((a, i) =>
+        `<button data-l="${i + 1}" class="${sev === i + 1 ? 'secili' : ''}">${a}</button>`).join('')}</div>
+      <div class="bs-tipler">${Object.entries(TIPLER).map(([k, t]) =>
+        `<button class="bs-tip bas" data-tip="${k}"><span>${t.em}</span>${t.ad}</button>`).join('')}</div>
+    </div>`;
+    st.el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
+      Ses.tik();
+      st.seviye = +b.dataset.l;
+      localStorage.setItem('op_bilsem_seviye', st.seviye);
+      st.el.querySelectorAll('[data-l]').forEach(x => x.classList.toggle('secili', x === b));
+    });
+    st.el.querySelectorAll('[data-tip]').forEach(b => b.onclick = () => {
+      Ses.tik();
+      st.tip = b.dataset.tip;
+      st.no = 0;
+      st.puan = 0;
+      alistirmaSoru();
+    });
+  }
+
+  function alistirmaSoru() {
+    const TOPLAM = 8;
+    if (st.no >= TOPLAM) {
+      return OP.kutla(st.puan === TOPLAM ? 'Hepsini bildin! 🧠' : `${TOPLAM} sorudan ${st.puan} tanesini bildin!`, Math.max(1, st.puan), alistirmaMenu);
+    }
+    const s = uret(st.tip, st.seviye);
+    const ilerleme = `<div class="ilerleme">${Array.from({ length: TOPLAM }, (_, i) => `<i class="${i < st.no ? 'tamam' : i === st.no ? 'simdi' : ''}"></i>`).join('')}</div>`;
+    st.el.innerHTML = soruEkrani(s, ilerleme);
+    const oku = () => Ses.soyle(TIPLER[s.tip].yonerge);
+    st.el.querySelector('.oku').onclick = oku;
+    oku();
+    st.el.querySelectorAll('.bs-secenek').forEach(b => b.onclick = () => {
+      st.no++;
+      if (+b.dataset.i === s.dogru) {
+        b.classList.add('dogru');
+        Ses.dogru();
+        st.puan++;
+        st.el.querySelectorAll('.bs-secenek').forEach(x => x.disabled = true);
+        bekle(alistirmaSoru, 1000);
+      } else {
+        Ses.yanlis();
+        aciklamaGoster(s, +b.dataset.i, alistirmaSoru);
+      }
+    });
+  }
+
+  // ---- Sınav provası ----
+  function gecmis() {
+    try { return JSON.parse(localStorage.getItem('op_bilsem_gecmis') || '[]'); } catch (e) { return []; }
+  }
+
+  function provaMenu() {
+    durdur();
+    st.sinav = false;
+    const g = gecmis().slice(-5).reverse();
+    st.el.innerHTML = `<div class="secim">
+      <h2>📝 Sınav Provası</h2>
+      <div class="segment">
+        <button data-adet="20" class="${st.adet === 20 ? 'secili' : ''}">Kısa · 20 soru</button>
+        <button data-adet="40" class="${st.adet === 40 ? 'secili' : ''}">Uzun · 40 soru</button>
+      </div>
+      <button class="buyuk-btn bas" id="bs-basla">Başla ▶</button>
+      ${g.length ? `<div class="bs-gecmis"><b>Son provalar</b>${g.map(x =>
+        `<div>${x.tarih} — <b>${x.dogru}/${x.toplam}</b> doğru${x.zayif ? ` · Zorlandığı: ${x.zayif}` : ''}</div>`).join('')}</div>` : ''}
+    </div>`;
+    st.el.querySelectorAll('[data-adet]').forEach(b => b.onclick = () => {
+      Ses.tik();
+      st.adet = +b.dataset.adet;
+      localStorage.setItem('op_bilsem_adet', st.adet);
+      st.el.querySelectorAll('[data-adet]').forEach(x => x.classList.toggle('secili', x === b));
+    });
+    st.el.querySelector('#bs-basla').onclick = () => { Ses.tik(); ornekler(); };
+  }
+
+  // Gerçek uygulamada olduğu gibi sınavdan önce örnek sorular (geri bildirimli)
+  function ornekler() {
+    const tipler = ['oruntu', 'farkli', 'matris'];
+    let i = 0;
+    const sonraki = () => {
+      if (i >= tipler.length) return hazirMi();
+      const s = uret(tipler[i], 1);
+      st.el.innerHTML = soruEkrani(s, `<span class="rozet">Örnek ${i + 1} / ${tipler.length}</span>`);
+      const oku = () => Ses.soyle(`Bu bir örnek soru. ${TIPLER[s.tip].yonerge}`);
+      st.el.querySelector('.oku').onclick = oku;
+      oku();
+      st.el.querySelectorAll('.bs-secenek').forEach(b => b.onclick = () => {
+        i++;
+        if (+b.dataset.i === s.dogru) {
+          b.classList.add('dogru');
+          Ses.dogru();
+          st.el.querySelectorAll('.bs-secenek').forEach(x => x.disabled = true);
+          bekle(sonraki, 1000);
+        } else {
+          Ses.yanlis();
+          aciklamaGoster(s, +b.dataset.i, sonraki);
+        }
+      });
+    };
+    sonraki();
+  }
+
+  function hazirMi() {
+    st.el.innerHTML = `<div class="secim">
+      <h2>Örnekler bitti. Şimdi prova başlıyor!</h2>
+      <p class="bs-bilgi">Her soruda düşünmek için süren var. Son 10 saniyede sağ üstte sayı çıkar.<br>Cevabına dokununca sonraki soruya geçilir.</p>
+      <button class="buyuk-btn bas" id="bs-hazir">Hazırım ▶</button>
+    </div>`;
+    Ses.soyle('Örnekler bitti. Şimdi prova başlıyor. Hazır olunca başla düğmesine dokun.');
+    st.el.querySelector('#bs-hazir').onclick = () => { Ses.tik(); sinavBasla(); };
+  }
+
+  function sinavBasla() {
+    st.sinav = true;
+    const tipler = Object.keys(TIPLER);
+    // Her tipten dengeli dağılım; zorluk sınav ilerledikçe artar
+    const sira = [];
+    while (sira.length < st.adet) sira.push(...OP.karistir(tipler.slice()));
+    st.sorular = sira.slice(0, st.adet).map((tip, n) => ({ tip, L: n < st.adet / 3 ? 1 : n < 2 * st.adet / 3 ? 2 : 3 }));
+    st.no = 0;
+    st.cevaplar = [];
+    st.basla = Date.now();
+    sinavSoru();
+  }
+
+  function sinavSoru() {
+    clearInterval(st.sayac);
+    if (st.no >= st.sorular.length) return sinavBitti();
+    const { tip, L } = st.sorular[st.no];
+    const s = uret(tip, L);
+    st.el.innerHTML = soruEkrani(s, `<span class="rozet">${st.no + 1} / ${st.sorular.length}</span>`);
+    const oku = () => Ses.soyle(TIPLER[s.tip].yonerge);
+    st.el.querySelector('.oku').onclick = oku;
+    oku();
+
+    let kalan = SINAV_SURE, bitti = false;
+    const sureEl = st.el.querySelector('.bs-sure');
+    const gec = (secilen) => {
+      if (bitti) return;
+      bitti = true;
+      clearInterval(st.sayac);
+      st.cevaplar.push({ tip: s.tip, s, secilen, sonuc: secilen === null ? 'bos' : secilen === s.dogru ? 'dogru' : 'yanlis' });
+      st.no++;
+      bekle(sinavSoru, secilen === null ? 300 : 450);
+    };
+    st.sayac = setInterval(() => {
+      kalan--;
+      if (kalan <= 10) {
+        sureEl.classList.remove('gizli');
+        sureEl.textContent = kalan;
+      }
+      if (kalan <= 0) gec(null);
+    }, 1000);
+    // Sınavda doğru/yanlış gösterilmez; seçim kısa bir an işaretlenip geçilir
+    st.el.querySelectorAll('.bs-secenek').forEach(b => b.onclick = () => {
+      if (bitti) return;
+      b.classList.add('isaretli');
+      Ses.tik();
+      gec(+b.dataset.i);
+    });
+  }
+
+  function sinavBitti() {
+    st.sinav = false;
+    const toplam = st.cevaplar.length, dogru = st.cevaplar.filter(c => c.sonuc === 'dogru').length;
+    const bos = st.cevaplar.filter(c => c.sonuc === 'bos').length;
+    const tipSonuc = {};
+    st.cevaplar.forEach(c => {
+      const t = tipSonuc[c.tip] || (tipSonuc[c.tip] = { d: 0, n: 0 });
+      t.n++;
+      if (c.sonuc === 'dogru') t.d++;
+    });
+    const sirali = Object.entries(tipSonuc).sort((a, b) => a[1].d / a[1].n - b[1].d / b[1].n);
+    const zayif = sirali.filter(([, t]) => t.d / t.n < 0.5).slice(0, 3).map(([k]) => TIPLER[k].ad).join(', ');
+    const dk = Math.round((Date.now() - st.basla) / 60000);
+    const g = gecmis();
+    g.push({ tarih: new Date().toLocaleDateString('tr-TR'), dogru, toplam, zayif });
+    localStorage.setItem('op_bilsem_gecmis', JSON.stringify(g.slice(-20)));
+    st.sonuc = { dogru, toplam, bos, dk, sirali, hatalar: st.cevaplar.filter(c => c.sonuc !== 'dogru') };
+    sonucGoster();
+  }
+
+  function sonucGoster() {
+    durdur();
+    const { dogru, toplam, bos, dk, sirali, hatalar } = st.sonuc;
+    st.el.innerHTML = `<div class="secim">
+      <h2>Prova bitti! ${dogru} / ${toplam}</h2>
+      <p class="bs-bilgi">${bos ? `${bos} soru süre bittiği için boş kaldı · ` : ''}Süre: ${dk} dk</p>
+      <div class="bs-sonuc">${sirali.map(([k, t]) => `<div class="bs-satir">
+        <span>${TIPLER[k].em} ${TIPLER[k].ad}</span><span class="bs-cubuk"><i style="width:${Math.round(100 * t.d / t.n)}%"></i></span><b>${t.d}/${t.n}</b></div>`).join('')}</div>
+      <div class="bs-butonlar">
+        ${hatalar.length ? `<button class="buyuk-btn bas bs-ikincil" id="bs-incele">Yanlışlarıma bak 🔍</button>` : ''}
+        <button class="buyuk-btn bas" id="bs-tamam">Tamam</button>
+      </div>
+    </div>`;
+    const incele = st.el.querySelector('#bs-incele');
+    if (incele) incele.onclick = () => { Ses.tik(); inceleme(0); };
+    st.el.querySelector('#bs-tamam').onclick = () => {
+      Ses.tik();
+      OP.kutla(dogru >= toplam * 0.75 ? 'Harika bir prova! 🎓' : 'Prova tamam, aferin! 🎓', Math.max(1, Math.floor(dogru / 2)), provaMenu);
+    };
+  }
+
+  // Provadaki yanlış ve boş soruları tek tek, doğrusu ve mantığıyla göster
+  function inceleme(j) {
+    const hatalar = st.sonuc.hatalar;
+    if (j >= hatalar.length) return sonucGoster();
+    const c = hatalar[j];
+    st.el.innerHTML = soruEkrani(c.s, `<span class="rozet">Yanlış ${j + 1} / ${hatalar.length}</span>`);
+    st.el.querySelector('.oku').onclick = () => Ses.soyle(TIPLER[c.s.tip].yonerge);
+    aciklamaGoster(c.s, c.secilen, () => inceleme(j + 1), c.secilen === null ? 'Bu soruda süre bitti. ' : '');
+  }
+
+  function baslat(el, mod) {
+    st = {
+      el, zamanlar: [],
+      seviye: Math.min(3, Math.max(1, parseInt(localStorage.getItem('op_bilsem_seviye'), 10) || 1)),
+      adet: localStorage.getItem('op_bilsem_adet') === '40' ? 40 : 20,
+    };
+    if (mod === 'prova') provaMenu(); else alistirmaMenu();
+    return durdur;
+  }
+
+  OP.kaydet({ id: 'bilsem-prova', ad: 'Sınav Provası', emoji: '📝', renk: '#1e3799', bolum: 'bilsem', baslat: el => baslat(el, 'prova') });
+  OP.kaydet({ id: 'bilsem-alistirma', ad: 'Alıştırma', emoji: '🧠', renk: '#0c2461', bolum: 'bilsem', baslat: el => baslat(el, 'alistirma') });
+})();

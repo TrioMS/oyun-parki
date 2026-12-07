@@ -81,9 +81,13 @@ function evAc() {
   document.getElementById('baslik').textContent = `Merhaba ${OP.isim}! 👋`;
   document.getElementById('geri').classList.add('gizli');
   const ekran = document.getElementById('ekran');
-  ekran.innerHTML = `<div class="ana">${OP.oyunlar.map(o =>
-    `<button class="kutucuk bas" style="--r:${o.renk}" data-id="${o.id}"><span class="em">${o.emoji}</span>${o.ad}</button>`
-  ).join('')}</div>`;
+  // Bölümler: bolum'u olmayanlar Oyunlar, bolum: 'bilsem' olanlar BİLSEM başlığı altında
+  const kutucuk = o => `<button class="kutucuk bas" style="--r:${o.renk}" data-id="${o.id}"><span class="em">${o.emoji}</span>${o.ad}</button>`;
+  const BOLUMLER = [['', '🎮 Oyunlar'], ['bilsem', '🎓 BİLSEM']];
+  ekran.innerHTML = `<div class="ana">${BOLUMLER.map(([b, baslik]) => {
+    const liste = OP.oyunlar.filter(o => (o.bolum || '') === b);
+    return liste.length ? `<h3 class="bolum-baslik">${baslik}</h3>${liste.map(kutucuk).join('')}` : '';
+  }).join('')}</div>`;
   ekran.querySelectorAll('.kutucuk').forEach(b => b.onclick = () => {
     if (OP.geriBekliyor) return;
     Ses.tik();
