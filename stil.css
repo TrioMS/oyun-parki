@@ -536,3 +536,4 @@ button { font-family: inherit; border: 0; cursor: pointer; color: inherit; backg
 .bs-em-buyuk { font-size: 56px; text-anchor: middle; dominant-baseline: central; }
 .bs-soru > .bs-dizi:has(.bs-buyuk) { height: 100%; flex-wrap: nowrap; }
 .bs-genis.bs-buyuk { height: min(380px, 100%); min-height: 120px; }
+.bs-saat-sayi { font-size: 13px; font-weight: 900; text-anchor: middle; dominant-baseline: central; fill: #2d3436; font-family: var(--font); }

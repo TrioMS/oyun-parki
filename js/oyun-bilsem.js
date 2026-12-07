@@ -26,6 +26,10 @@
     hafiza: { ad: 'Aklında Tut', em: '🃏', yonerge: 'Az önce ne gördün?' },
     sinif: { ad: 'Grubunu Bul', em: '🧺', yonerge: 'Sepettekiler aynı gruptan. Hangisi bu sepete girer?' },
     dikkat: { ad: 'Dikkat Avı', em: '🔍', yonerge: 'Resimlere dikkatle bak.' },
+    sayimat: { ad: 'Sayı Tablosu', em: '🔢', yonerge: 'Tablodaki şekillerin sayısı bir kurala göre değişiyor. Soru işaretinin yerine hangisi gelir?' },
+    saat: { ad: 'Saat Dizisi', em: '⏰', yonerge: 'Saatler bir kurala göre ilerliyor. Sıradaki saat hangisi?' },
+    yuruyen: { ad: 'Yürüyen Yıldız', em: '🌟', yonerge: 'Yıldız her adımda yer değiştiriyor. Sıradaki resim hangisi?' },
+    ustuste: { ad: 'Üst Üste', em: '🪟', yonerge: 'İki şeffaf kartı üst üste koyarsak nasıl görünür?' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
   const yonerge = s => s.yonerge || TIPLER[s.tip].yonerge; // bazı turlar kendi yönergesini getirir
@@ -1006,6 +1010,126 @@
       yonerge: 'Üstteki resmin tıpatıp aynısı hangisi?',
       secenek: hepsi.map(w => tahtaN(w, N)), dogru: hepsi.indexOf(items),
       aciklama: `Doğru resimde her şekil aynı yerde, aynı renkte ve aynı biçimde. Ötekilerde birer küçük fark var: birinde ${notlar[0]}, birinde ${notlar[1]}, birinde de ${notlar[2]}.`,
+    };
+  };
+
+  // ---------- Sayı tablosu: hücredeki şekil SAYISI kurala göre değişir (sayma, sabit artış, toplama) ----------
+  const cokluSekil = (n, s, r) => svg(NOKTA_YER[n].map(([x, y]) => `<g transform="translate(${x - 10} ${y - 10}) scale(.2)">${sekil(s, r)}</g>`).join(''));
+  U.sayimat = L => {
+    const S = OP.karistir(SEKILLER.slice()).slice(0, 3), R = OP.karistir(RENK.slice()).slice(0, 3);
+    let say, kural;
+    if (L === 1) { const a = [1, 2, 3].map(() => OP.rastgele(1, 4)); say = (y, x) => a[y] + x; kural = 'Her satırda şekil sayısı birer artıyor.'; }
+    else if (L === 2) { say = (y, x) => (y + 1) * (x + 1); kural = 'Her satırda sayı, satırın ilk sayısı kadar artıyor: ilk satır birer, ikinci satır ikişer, üçüncü satır üçer.'; }
+    else { const a = [0, 1, 2].map(() => OP.rastgele(1, 4)), b = [0, 1, 2].map(() => OP.rastgele(1, 5)); say = (y, x) => (x === 0 ? a[y] : x === 1 ? b[y] : a[y] + b[y]); kural = 'Her satırda ilk iki kutudaki şekiller toplanınca üçüncü kutu çıkıyor.'; }
+    for (let y = 0; y < 3; y++) if (say(y, 2) > 9) return null;
+    const cevap = say(2, 2);
+    const izgara = [];
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) izgara.push(y === 2 && x === 2 ? BOS : `<div class="bs-kutu">${cokluSekil(say(y, x), S[y], R[y])}</div>`);
+    const adaylar = [[cevap - 1, S[2]], [cevap + 1, S[2]], [cevap - 2, S[2]], [cevap + 2, S[2]], [cevap, S[1]], [cevap, S[0]]].filter(([n]) => n >= 1 && n <= 9);
+    const gorulen = new Set([cevap + S[2]]), yanlis = [];
+    for (const a of OP.karistir(adaylar)) if (yanlis.length < 3 && !gorulen.has(a[0] + a[1])) { gorulen.add(a[0] + a[1]); yanlis.push(a); }
+    if (yanlis.length < 3) return null;
+    const dogruA = [cevap, S[2]], hepsi = OP.karistir([dogruA, ...yanlis]);
+    const son = L === 3 ? `${say(2, 0)} + ${say(2, 1)} = ${cevap}` : `${say(2, 0)}, ${say(2, 1)}, sonra ${cevap}`;
+    return {
+      soru: `<div class="bs-matris" style="--n:3">${izgara.join('')}</div>`,
+      secenek: hepsi.map(([n, s]) => cokluSekil(n, s, R[S.indexOf(s)])), dogru: hepsi.indexOf(dogruA),
+      aciklama: `${kural} Son satırda: ${son}. Şekil de satırdaki gibi ${RENK_AD[R[2]]} ${SEKIL_AD[S[2]]} olmalı.`,
+    };
+  };
+
+  // ---------- Saat dizisi (1. sınıf: tam ve yarım saatler) ----------
+  function saatSvg(dk) {
+    const h = Math.floor(dk / 60) % 12, m = dk % 60;
+    const ha = (h * 30 + m * 0.5 - 90) * Math.PI / 180, ma = (m * 6 - 90) * Math.PI / 180;
+    let s = `<circle cx="50" cy="50" r="44" fill="#fff" stroke="#2d3436" stroke-width="4"/>`;
+    for (let i = 0; i < 12; i++) { const a = i * 30 * Math.PI / 180; s += `<line x1="${(50 + 36 * Math.sin(a)).toFixed(1)}" y1="${(50 - 36 * Math.cos(a)).toFixed(1)}" x2="${(50 + 40 * Math.sin(a)).toFixed(1)}" y2="${(50 - 40 * Math.cos(a)).toFixed(1)}" stroke="#2d3436" stroke-width="${i % 3 ? 1.5 : 3}"/>`; }
+    [[12, 50, 22], [3, 79, 51], [6, 50, 80], [9, 21, 51]].forEach(([t, x, y]) => { s += `<text x="${x}" y="${y}" class="bs-saat-sayi">${t}</text>`; });
+    s += `<line x1="50" y1="50" x2="${(50 + 20 * Math.cos(ha)).toFixed(1)}" y2="${(50 + 20 * Math.sin(ha)).toFixed(1)}" stroke="#e74c3c" stroke-width="6" stroke-linecap="round"/>`;
+    s += `<line x1="50" y1="50" x2="${(50 + 32 * Math.cos(ma)).toFixed(1)}" y2="${(50 + 32 * Math.sin(ma)).toFixed(1)}" stroke="#2d3436" stroke-width="3.5" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#2d3436"/>`;
+    return svg(s);
+  }
+  const saatAd = dk => { const h = Math.floor(dk / 60) % 12 || 12, m = dk % 60; return m ? `${h} buçuk` : `${h}`; };
+  U.saat = L => {
+    const adim = L === 1 ? 60 : L === 2 ? 30 : OP.sec([120, -60, 90]);
+    const bas = OP.rastgele(1, 11) * 60 + (L > 1 && Math.random() < 0.5 ? 30 : 0);
+    const dizi = [0, 1, 2, 3].map(i => (bas + adim * i + 1440) % 720), cevap = (bas + adim * 4 + 1440) % 720;
+    const adaylar = [cevap + 60, cevap - 60, cevap + 30, cevap - 30, dizi[3], cevap + 360].map(x => (x + 720) % 720);
+    const yanlis = [...new Set(adaylar)].filter(x => x !== cevap);
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([cevap, ...OP.karistir(yanlis).slice(0, 3)]);
+    const adimAd = adim === 60 ? 'bir saat ileri' : adim === 30 ? 'yarım saat ileri' : adim === 120 ? 'iki saat ileri' : adim === 90 ? 'bir buçuk saat ileri' : 'bir saat geri';
+    return {
+      soru: `<div class="bs-dizi">${dizi.map(d => `<div class="bs-kutu">${saatSvg(d)}</div>`).join('')}${BOS}</div>`,
+      secenek: hepsi.map(saatSvg), dogru: hepsi.indexOf(cevap),
+      aciklama: `Her saatte zaman ${adimAd} gidiyor: ${dizi.map(saatAd).join(', ')}. Sıradaki saat ${saatAd(cevap)}. Kısa kırmızı akrep saati, uzun siyah yelkovan dakikayı gösterir.`,
+    };
+  };
+
+  // ---------- Yürüyen yıldız: konum örüntüsü (kenar boyunca dönme) ----------
+  const KENAR3 = [0, 1, 2, 5, 8, 7, 6, 3];
+  function konumSvg(N, isaret) {
+    const c = 94 / N;
+    let s = `<rect x="2" y="2" width="96" height="96" rx="6" fill="#fff" stroke="#2d3436" stroke-width="2"/>`;
+    for (let i = 1; i < N; i++) s += `<line x1="${(3 + i * c).toFixed(1)}" y1="3" x2="${(3 + i * c).toFixed(1)}" y2="97" stroke="#ced4da" stroke-width="1.5"/><line x1="3" y1="${(3 + i * c).toFixed(1)}" x2="97" y2="${(3 + i * c).toFixed(1)}" stroke="#ced4da" stroke-width="1.5"/>`;
+    const sayac = {};
+    isaret.forEach(([y, sek, r]) => {
+      const ayni = isaret.filter(x => x[0] === y).length > 1;
+      const k = sayac[y] = (sayac[y] || 0) + 1, kay = ayni ? (k === 1 ? -0.18 : 0.18) * c : 0, olc = ayni ? 0.5 : 0.7;
+      const ofs = c * (1 - olc) / 2;
+      s += `<g transform="translate(${(3 + (y % N) * c + ofs + kay).toFixed(1)} ${(3 + Math.floor(y / N) * c + ofs).toFixed(1)}) scale(${(c * olc / 100).toFixed(3)})">${sekil(sek, r)}</g>`;
+    });
+    return svg(s);
+  }
+  U.yuruyen = L => {
+    const yon = OP.sec([1, -1]), bas = OP.rastgele(0, 7), adim = L === 1 ? 1 : OP.sec([1, 2]);
+    const yer = (i, b, a, y) => KENAR3[((b + a * y * i) % 8 + 8) % 8];
+    const iki = L === 3, bas2 = (bas + 4) % 8;
+    const kare = i => [[yer(i, bas, adim, yon), 'yildiz', '#f1c40f'], ...(iki ? [[yer(i, bas2, 1, -yon), 'daire', '#e74c3c']] : [])];
+    const dogruK = kare(4);
+    const adaylar = [kare(3), kare(5), [[yer(4, bas, adim, -yon), 'yildiz', '#f1c40f'], ...(iki ? [dogruK[1]] : [])]];
+    if (iki) adaylar.push([dogruK[0], [yer(4, bas2, 1, yon), 'daire', '#e74c3c']], [[yer(5, bas, adim, yon), 'yildiz', '#f1c40f'], dogruK[1]], [[4, 'yildiz', '#f1c40f'], dogruK[1]]);
+    else adaylar.push([[4, 'yildiz', '#f1c40f']], [[yer(4, bas, adim + 1, yon), 'yildiz', '#f1c40f']]);
+    const anah = k => k.map(x => x.join()).join('|');
+    const gorulen = new Set([anah(dogruK)]), yanlis = [];
+    for (const a of OP.karistir(adaylar)) if (yanlis.length < 3 && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([dogruK, ...yanlis]);
+    const yonAd = yon > 0 ? 'saat yönünde' : 'saatin tersine';
+    return {
+      soru: `<div class="bs-dizi">${[0, 1, 2, 3].map(i => `<div class="bs-kutu">${konumSvg(3, kare(i))}</div>`).join('')}${BOS}</div>`,
+      secenek: hepsi.map(k => konumSvg(3, k)), dogru: hepsi.indexOf(dogruK),
+      aciklama: `Yıldız kenar boyunca ${yonAd} her adımda ${adim === 1 ? 'bir' : 'iki'} kare ilerliyor.${iki ? ' Kırmızı daire de ters yönde bir kare ilerliyor; ikisine ayrı ayrı bak.' : ''} Son resimden bir adım daha ilerlet.`,
+    };
+  };
+
+  // ---------- Üst üste (küme işlemi): şeffaf kartlar üst üste konur ----------
+  function cizgiKart(set, nokta) {
+    let s = `<rect x="4" y="4" width="92" height="92" rx="8" fill="#f8fbff" stroke="#74b9ff" stroke-width="3"/>`;
+    if (nokta) set.forEach(i => { s += `<circle cx="${22 + (i % 3) * 28}" cy="${22 + Math.floor(i / 3) * 28}" r="9" fill="#2d3436"/>`; });
+    else set.forEach(i => { const a = i * 45 * Math.PI / 180; s += `<line x1="50" y1="50" x2="${(50 + 38 * Math.sin(a)).toFixed(1)}" y2="${(50 - 38 * Math.cos(a)).toFixed(1)}" stroke="#2d3436" stroke-width="6" stroke-linecap="round"/>`; });
+    return svg(s);
+  }
+  U.ustuste = L => {
+    const nokta = L === 1, M = nokta ? 9 : 8;
+    const yerler = OP.karistir([...Array(M).keys()]);
+    const A = yerler.slice(0, 3), B = L === 3 ? [yerler[0], ...yerler.slice(3, 5)] : yerler.slice(3, nokta ? 5 : 6);
+    const birlesim = [...new Set([...A, ...B])], ortak = A.filter(x => B.includes(x));
+    const cevap = L === 3 ? birlesim.filter(x => !ortak.includes(x)) : birlesim;
+    const bosYer = [...Array(M).keys()].filter(x => !birlesim.includes(x));
+    const adaylar = [A, B, L === 3 ? birlesim : cevap.slice(1), [...cevap, bosYer[0]], cevap.filter((_, i) => i !== 1), ortak.length ? ortak : [bosYer[1], bosYer[2]]];
+    const anah = s => [...s].sort((a, b) => a - b).join(',');
+    const gorulen = new Set([anah(cevap)]), yanlis = [];
+    for (const a of OP.karistir(adaylar)) if (yanlis.length < 3 && a.length && a.every(x => x !== undefined) && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([cevap, ...yanlis]);
+    return {
+      soru: `<div class="bs-dizi"><div class="bs-kutu">${cizgiKart(A, nokta)}</div><div class="bs-ok">+</div><div class="bs-kutu">${cizgiKart(B, nokta)}</div>${OK}${BOS}</div>`,
+      yonerge: L === 3 ? 'İki şeffaf kartı üst üste koyuyoruz. Aynı yerdeki çizgiler birbirini siler. Sonuç hangisi?' : undefined,
+      secenek: hepsi.map(s => cizgiKart(s, nokta)), dogru: hepsi.indexOf(cevap),
+      aciklama: L === 3
+        ? `İki kartta aynı yerde olan ${ortak.length} çizgi birbirini siliyor; geri kalan ${cevap.length} çizgi görünür.`
+        : `Kartlar şeffaf olduğu için üst üste koyunca ikisindeki her şey birlikte görünür: ${A.length} + ${B.length} = ${cevap.length} ${nokta ? 'nokta' : 'çizgi'}. Hepsi kendi yerinde kalır.`,
     };
   };
 
