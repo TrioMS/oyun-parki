@@ -526,3 +526,11 @@ button { font-family: inherit; border: 0; cursor: pointer; color: inherit; backg
 @media (orientation: portrait) { .bs-secenekler.genis { grid-template-columns: minmax(0, 90vw); } }
 .bs-ezber .bs-genis { height: clamp(180px, 52vh, 440px); }
 .bs-ezber .bs-kart { width: clamp(64px, min(13vw, 24vh), 150px); font-size: clamp(40px, min(8vw, 14vh), 90px); }
+
+/* Sınıflama sepeti */
+.bs-sepet {
+  display: flex; gap: 12px; padding: 16px 22px 22px; border: 4px solid #c47f3a; border-radius: 16px 16px 40px 40px;
+  background: repeating-linear-gradient(90deg, #f6d7a7 0 14px, #eec58c 14px 28px); position: relative;
+}
+.bs-sepet::before { content: ''; position: absolute; left: 20%; right: 20%; top: -34px; height: 40px; border: 4px solid #c47f3a; border-bottom: 0; border-radius: 40px 40px 0 0; }
+.bs-em-buyuk { font-size: 56px; text-anchor: middle; dominant-baseline: central; }

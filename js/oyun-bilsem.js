@@ -24,6 +24,7 @@
     parca: { ad: 'Parça Birleştir', em: '🔗', yonerge: 'Bu parçaları birleştirirsek hangi şekli yaparız?' },
     sayi: { ad: 'Sayı Treni', em: '🚂', yonerge: 'Vagonlardaki sayılar bir kurala göre dizilmiş. Soru işaretinin yerine hangi sayı gelir?' },
     hafiza: { ad: 'Aklında Tut', em: '🃏', yonerge: 'Az önce ne gördün?' },
+    sinif: { ad: 'Grubunu Bul', em: '🧺', yonerge: 'Sepettekiler aynı gruptan. Hangisi bu sepete girer?' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
   const yonerge = s => s.yonerge || TIPLER[s.tip].yonerge; // bazı turlar kendi yönergesini getirir
@@ -890,6 +891,59 @@
   }
 
   U.hafiza = L => (Math.random() < 0.6 ? siraHafiza(L) : gorselHafiza(L));
+
+  // Sınıflama: sepetteki üç şey ortak bir özellikte buluşur; o özelliği taşıyan seçeneği bul
+  const GRUPLAR = {
+    hayvan: { ad: 'hayvan', o: { '🐶': 'köpek', '🐱': 'kedi', '🐰': 'tavşan', '🐻': 'ayı', '🦊': 'tilki', '🐸': 'kurbağa', '🐵': 'maymun', '🐔': 'tavuk' } },
+    meyve: { ad: 'meyve', o: { '🍎': 'elma', '🍌': 'muz', '🍇': 'üzüm', '🍓': 'çilek', '🍒': 'kiraz', '🍐': 'armut', '🍉': 'karpuz', '🍍': 'ananas' } },
+    tasit: { ad: 'taşıt', o: { '🚗': 'araba', '🚌': 'otobüs', '🚲': 'bisiklet', '✈️': 'uçak', '🚂': 'tren', '🚢': 'gemi', '🚁': 'helikopter', '🛵': 'motosiklet' } },
+    giysi: { ad: 'giysi', o: { '👕': 'tişört', '👖': 'pantolon', '👗': 'elbise', '🧦': 'çorap', '🧢': 'şapka', '👟': 'ayakkabı', '🧤': 'eldiven', '🧣': 'atkı' } },
+  };
+  const emSvg = e => svg(`<text x="50" y="54" class="bs-em-buyuk">${e}</text>`);
+  const sepet = icerik => `<div class="bs-sepet">${icerik.map(x => `<div class="bs-kutu">${x}</div>`).join('')}</div>`;
+
+  U.sinif = L => {
+    let grup, dogru, yanlis, aciklama;
+    if (L === 1) {
+      const [g, ...digerleri] = OP.karistir(Object.keys(GRUPLAR));
+      const uyeler = OP.karistir(Object.keys(GRUPLAR[g].o)).slice(0, 4);
+      grup = uyeler.slice(0, 3).map(emSvg);
+      dogru = uyeler[3];
+      yanlis = digerleri.map(d => OP.sec(Object.keys(GRUPLAR[d].o)));
+      const hepsi = OP.karistir([dogru, ...yanlis]);
+      aciklama = `Sepettekilerin hepsi ${GRUPLAR[g].ad}: ${uyeler.slice(0, 3).map(e => GRUPLAR[g].o[e]).join(', ')}. Seçeneklerden yalnız ${GRUPLAR[g].o[dogru]} ${GRUPLAR[g].ad}; ötekiler ${digerleri.map(d => GRUPLAR[d].ad).join(', ')}.`;
+      return { soru: sepet(grup), secenek: hepsi.map(emSvg), dogru: hepsi.indexOf(dogru), aciklama };
+    }
+    const S = OP.karistir(SEKILLER.slice()), R = OP.karistir(RENK.slice());
+    let uyeler;
+    if (L === 2) {
+      const kural = OP.sec(['renk', 'sekil', 'sayi']);
+      if (kural === 'renk') {
+        uyeler = [0, 1, 2, 3].map(i => ({ s: S[i], r: R[0] }));
+        yanlis = [{ s: S[4], r: R[1] }, { s: S[0], r: R[2] }, { s: S[5], r: R[3] }];
+        aciklama = `Sepettekilerin hepsi ${RENK_AD[R[0]]}; şekilleri farklı. Seçeneklerden ${RENK_AD[R[0]]} olan yalnız ${SEKIL_AD[uyeler[3].s]}.`;
+      } else if (kural === 'sekil') {
+        uyeler = [0, 1, 2, 3].map(i => ({ s: S[0], r: R[i] }));
+        yanlis = [{ s: S[1], r: R[4] }, { s: S[2], r: R[0] }, { s: S[3], r: R[5] }];
+        aciklama = `Sepettekilerin hepsi ${SEKIL_AD[S[0]]}; renkleri farklı. Seçeneklerdeki tek ${SEKIL_AD[S[0]]}, ${RENK_AD[uyeler[3].r]} olan.`;
+      } else {
+        const n = OP.rastgele(2, 7);
+        uyeler = [0, 1, 2, 3].map(i => ({ n, r: R[i] }));
+        yanlis = OP.karistir([n - 1, n + 1, n + 2, n - 2].filter(x => x >= 1 && x <= 9)).slice(0, 3).map((x, i) => ({ n: x, r: R[(i + 4) % 6] }));
+        aciklama = `Sepetteki kartların hepsinde ${n} nokta var; renkleri farklı. Seçeneklerden yalnız birinde ${n} nokta var.`;
+      }
+    } else {
+      // İki kural birden: dış rengi aynı VE içinde aynı küçük şekil var; yanlışlar kurallardan yalnız birine uyar
+      const ic = { s: S[5], r: '#fff' };
+      uyeler = [0, 1, 2, 3].map(i => ({ s: S[i], r: R[0], ic }));
+      yanlis = [{ s: S[4], r: R[0], ic: { s: S[5] === 'daire' ? 'kare' : 'daire', r: '#fff' } }, { s: S[1], r: R[1], ic }, { s: S[2], r: R[2], ic: { s: S[3], r: '#fff' } }];
+      aciklama = `Sepettekilerin hepsi ${RENK_AD[R[0]]} ve hepsinin içinde ${SEKIL_AD[S[5]]} var. İki kurala birden uyan yalnız ${RENK_AD[R[0]]} ${SEKIL_AD[uyeler[3].s]}. Ötekiler kurallardan birine uymuyor.`;
+    }
+    const sec = [uyeler[3], ...yanlis];
+    if (new Set(sec.map(anahtar)).size < 4) return null;
+    const hepsi = OP.karistir(sec);
+    return { soru: sepet(uyeler.slice(0, 3).map(f => svg(fig(f)))), secenek: hepsi.map(f => svg(fig(f))), dogru: hepsi.indexOf(uyeler[3]), aciklama };
+  };
 
   function uret(tip, L) {
     for (let t = 0; t < 30; t++) {
