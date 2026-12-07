@@ -507,3 +507,22 @@ button { font-family: inherit; border: 0; cursor: pointer; color: inherit; backg
 .bs-tren { gap: 4px; flex-wrap: nowrap; }
 .bs-tren .bs-kutu { width: clamp(52px, min(9.5vw, 15vh), 120px); border: 0; background: none; }
 .bs-lokomotif { font-size: clamp(44px, 7vw, 90px); transform: scaleX(-1); }
+
+/* Hafıza turları */
+.bs-kartlar { gap: 10px; flex-wrap: nowrap; }
+.bs-kart {
+  width: clamp(54px, min(10vw, 16vh), 110px); aspect-ratio: 3 / 4; border-radius: 14px; background: #fff;
+  border: 3px solid #ced4da; display: flex; align-items: center; justify-content: center;
+  font-size: clamp(32px, min(6vw, 10vh), 64px); box-shadow: 0 4px 0 rgba(0, 0, 0, .08);
+}
+.bs-kart.kapali { background: repeating-linear-gradient(45deg, #6c5ce7 0 10px, #7d6ff0 10px 20px); border-color: #4b3fc0; color: #fff; font-weight: 900; }
+.bs-kapali-resim { font-size: clamp(60px, 10vh, 100px); width: clamp(140px, 30vh, 300px); aspect-ratio: 1; }
+.bs-em-sira { font-size: 18px; text-anchor: middle; dominant-baseline: central; }
+.bs-secenekler.genis { grid-template-columns: repeat(2, minmax(0, min(46vw, 440px))); }
+.bs-secenekler.genis .bs-secenek { aspect-ratio: auto; height: clamp(64px, 12vh, 110px); }
+.bs-ezber-cubuk { flex: 1; height: 14px; background: #eef0f3; border-radius: 7px; overflow: hidden; }
+.bs-ezber-cubuk i { display: block; height: 100%; background: var(--sari); animation: bs-eri linear forwards; }
+@keyframes bs-eri { from { width: 100%; } to { width: 0; } }
+@media (orientation: portrait) { .bs-secenekler.genis { grid-template-columns: minmax(0, 90vw); } }
+.bs-ezber .bs-genis { height: clamp(180px, 52vh, 440px); }
+.bs-ezber .bs-kart { width: clamp(64px, min(13vw, 24vh), 150px); font-size: clamp(40px, min(8vw, 14vh), 90px); }

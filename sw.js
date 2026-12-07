@@ -1,6 +1,6 @@
 'use strict';
 // Çevrimdışı çalışma. Dosya değişince SURUM'u artır ki tabletler yeni sürümü alsın.
-const SURUM = 'op-v10';
+const SURUM = 'op-v11';
 const DOSYALAR = [
   './', 'index.html', 'stil.css', 'manifest.webmanifest',
   'js/ses.js', 'js/app.js', 'js/oyun-cizim.js', 'js/oyun-matematik.js', 'js/oyun-hafiza.js',

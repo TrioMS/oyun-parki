@@ -23,8 +23,10 @@
     katlama: { ad: 'Kâğıt Katlama', em: '📄', yonerge: 'Kâğıt katlandı ve delindi. Kâğıdı açınca nasıl görünür?' },
     parca: { ad: 'Parça Birleştir', em: '🔗', yonerge: 'Bu parçaları birleştirirsek hangi şekli yaparız?' },
     sayi: { ad: 'Sayı Treni', em: '🚂', yonerge: 'Vagonlardaki sayılar bir kurala göre dizilmiş. Soru işaretinin yerine hangi sayı gelir?' },
+    hafiza: { ad: 'Aklında Tut', em: '🃏', yonerge: 'Az önce ne gördün?' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
+  const yonerge = s => s.yonerge || TIPLER[s.tip].yonerge; // bazı turlar kendi yönergesini getirir
 
   // Yanlış cevapta doğrunun mantığını anlatmak için adlar
   const RENK_AD = { '#e74c3c': 'kırmızı', '#3498db': 'mavi', '#f1c40f': 'sarı', '#2ecc71': 'yeşil', '#9b59b6': 'mor', '#ff8c1a': 'turuncu' };
@@ -835,6 +837,60 @@
     };
   };
 
+  // Hafıza (sıra hafızası + görsel hafıza): önce ezber ekranı gösterilir, süre bitince kapanır, sonra soru gelir
+  const KART = { '🐶': 'köpek', '🐱': 'kedi', '🐰': 'tavşan', '🐻': 'ayı', '🦊': 'tilki', '🐸': 'kurbağa', '🐵': 'maymun', '🐔': 'tavuk', '🐟': 'balık', '🦋': 'kelebek', '🍎': 'elma', '🍌': 'muz', '⭐': 'yıldız', '🚗': 'araba', '⚽': 'top', '🎈': 'balon' };
+  const YER_AD = ['sol üstte', 'üst ortada', 'sağ üstte', 'sol ortada', 'ortada', 'sağ ortada', 'sol altta', 'alt ortada', 'sağ altta'];
+  const kartlar = (d, kapali) => `<div class="bs-dizi bs-kartlar">${d.map(e => `<div class="bs-kart ${kapali ? 'kapali' : ''}">${kapali ? '?' : e}</div>`).join('')}</div>`;
+  const siraSvg = d => svg(d.map((e, i) => `<text x="${i * 24 + 12}" y="15" class="bs-em-sira">${e}</text>`).join(''), `0 0 ${d.length * 24} 30`);
+
+  function siraHafiza(L) {
+    const n = L + 3; // 1. sınıf dört kartla başlar
+    const tum = OP.karistir(Object.keys(KART)), d = tum.slice(0, n), yeni = tum[n];
+    const degis = (a, b) => { const x = d.slice(); [x[a], x[b]] = [x[b], x[a]]; return x; };
+    const i = OP.rastgele(0, n - 2), j = OP.rastgele(0, n - 1);
+    const adaylar = [degis(i, i + 1), degis(0, n - 1), d.map((e, k) => (k === j ? yeni : e)), d.slice().reverse(), [...d.slice(1), d[0]], degis(OP.rastgele(0, n - 1), OP.rastgele(0, n - 1))];
+    const gorulen = new Set([d.join('')]), yanlis = [];
+    for (const a of OP.karistir(adaylar)) if (yanlis.length < 3 && !gorulen.has(a.join(''))) { gorulen.add(a.join('')); yanlis.push(a); }
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([d, ...yanlis]);
+    return {
+      ezber: kartlar(d), ezberSure: 2000 + n * 1000, ezberSoz: 'Bu kartlara iyi bak, sırasını aklında tut!',
+      soru: kartlar(d, true), yonerge: 'Kartlar kapandı. Hangi sırayla dizilmişlerdi?', genis: true,
+      secenek: hepsi.map(siraSvg), dogru: hepsi.indexOf(d),
+      aciklama: `Kartlar şu sırayla dizilmişti: ${d.map(e => KART[e]).join(', ')}. Aklında tutmak için adlarını içinden sırayla söyleyebilirsin.`,
+    };
+  }
+
+  function gorselHafiza(L) {
+    const k = L + 2, yerler = OP.karistir([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const S = OP.karistir(SEKILLER.slice()), R = OP.karistir(RENK.slice());
+    const resim = yerler.slice(0, k).map((y, i) => ({ y, s: S[i % S.length], r: R[i % R.length] }));
+    const tahta = r => svg(`<rect x="3" y="3" width="94" height="94" rx="8" fill="#fff" stroke="#ced4da" stroke-width="2"/>` +
+      r.map(o => `<g transform="translate(${5 + (o.y % 3) * 30} ${5 + Math.floor(o.y / 3) * 30}) scale(.3)">${sekil(o.s, o.r)}</g>`).join(''));
+    const anah = r => r.map(o => `${o.y}${o.s}${o.r}`).sort().join('|');
+    const bosYer = yerler.slice(k);
+    const adaylar = [];
+    for (let t = 0; t < 6; t++) {
+      const n = OP.rastgele(0, k - 1);
+      adaylar.push(resim.map((o, x) => (x === n ? { ...o, y: OP.sec(bosYer) } : o)));                       // yeri değişmiş
+      adaylar.push(resim.map((o, x) => (x === n ? { ...o, r: OP.sec(R.slice(k)) } : o)));                   // rengi değişmiş
+      adaylar.push(resim.map((o, x) => (x === n ? { ...o, s: OP.sec(S.filter(s => s !== o.s)) } : o)));     // şekli değişmiş
+    }
+    const gorulen = new Set([anah(resim)]), yanlis = [];
+    for (const a of OP.karistir(adaylar)) if (yanlis.length < 3 && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([resim, ...yanlis]);
+    return {
+      ezber: `<div class="bs-dizi"><div class="bs-kutu bs-genis">${tahta(resim)}</div></div>`, ezberSure: 6000 + L * 1000,
+      ezberSoz: 'Bu resme iyi bak, hangi şekil nerede, aklında tut!',
+      soru: '<div class="bs-dizi"><div class="bs-kutu bs-genis bs-kapali-resim">🙈</div></div>', yonerge: 'Resim kapandı. Az önce gördüğün resim hangisiydi?',
+      secenek: hepsi.map(tahta), dogru: hepsi.indexOf(resim),
+      aciklama: `Resimde şunlar vardı: ${resim.slice().sort((a, b) => a.y - b.y).map(o => `${YER_AD[o.y]} ${RENK_AD[o.r]} ${SEKIL_AD[o.s]}`).join(', ')}. Diğer resimlerde bir şeklin yeri, rengi ya da kendisi değişmiş.`,
+    };
+  }
+
+  U.hafiza = L => (Math.random() < 0.6 ? siraHafiza(L) : gorselHafiza(L));
+
   function uret(tip, L) {
     for (let t = 0; t < 30; t++) {
       const s = U[tip](L);
@@ -854,11 +910,22 @@
     if (window.speechSynthesis) speechSynthesis.cancel();
   }
 
+  // Ezber ekranı (hafıza turları): içerik ezberSure kadar görünür, alttaki çubuk erir, sonra soru açılır
+  function ezberGoster(s, ust, sonra) {
+    if (!s.ezber) return sonra();
+    st.el.innerHTML = `<div class="bs ${st.sinav ? 'bs-sinav' : ''} bs-ezber">
+      <div class="bs-ust">${ust}<div class="bs-ezber-cubuk"><i style="animation-duration:${s.ezberSure}ms"></i></div></div>
+      <div class="bs-soru">${s.ezber}</div>
+    </div>`;
+    Ses.soyle(s.ezberSoz);
+    bekle(sonra, s.ezberSure);
+  }
+
   function soruEkrani(s, ust) {
     return `<div class="bs ${st.sinav ? 'bs-sinav' : ''}">
       <div class="bs-ust">${ust}<button class="yuvarlak oku" aria-label="Oku">🔈</button><div class="bs-sure gizli"></div></div>
       ${s.soru ? `<div class="bs-soru">${s.soru}</div>` : ''}
-      <div class="bs-secenekler ${s.soru ? '' : 'yalniz'}">${s.secenek.map((x, i) => `<button class="bs-secenek" data-i="${i}">${x}</button>`).join('')}</div>
+      <div class="bs-secenekler ${s.soru ? '' : 'yalniz'} ${s.genis ? 'genis' : ''}">${s.secenek.map((x, i) => `<button class="bs-secenek" data-i="${i}">${x}</button>`).join('')}</div>
     </div>`;
   }
 
@@ -913,22 +980,24 @@
     }
     const s = uret(st.tip, st.seviye);
     const ilerleme = `<div class="ilerleme">${Array.from({ length: TOPLAM }, (_, i) => `<i class="${i < st.no ? 'tamam' : i === st.no ? 'simdi' : ''}"></i>`).join('')}</div>`;
-    st.el.innerHTML = soruEkrani(s, ilerleme);
-    const oku = () => Ses.soyle(TIPLER[s.tip].yonerge);
-    st.el.querySelector('.oku').onclick = oku;
-    oku();
-    st.el.querySelectorAll('.bs-secenek').forEach(b => b.onclick = () => {
-      st.no++;
-      if (+b.dataset.i === s.dogru) {
-        b.classList.add('dogru');
-        Ses.dogru();
-        st.puan++;
-        st.el.querySelectorAll('.bs-secenek').forEach(x => x.disabled = true);
-        bekle(alistirmaSoru, 1000);
-      } else {
-        Ses.yanlis();
-        aciklamaGoster(s, +b.dataset.i, alistirmaSoru);
-      }
+    ezberGoster(s, ilerleme, () => {
+      st.el.innerHTML = soruEkrani(s, ilerleme);
+      const oku = () => Ses.soyle(yonerge(s));
+      st.el.querySelector('.oku').onclick = oku;
+      oku();
+      st.el.querySelectorAll('.bs-secenek').forEach(b => b.onclick = () => {
+        st.no++;
+        if (+b.dataset.i === s.dogru) {
+          b.classList.add('dogru');
+          Ses.dogru();
+          st.puan++;
+          st.el.querySelectorAll('.bs-secenek').forEach(x => x.disabled = true);
+          bekle(alistirmaSoru, 1000);
+        } else {
+          Ses.yanlis();
+          aciklamaGoster(s, +b.dataset.i, alistirmaSoru);
+        }
+      });
     });
   }
 
@@ -993,7 +1062,7 @@
       durdur();
       const s = uret(tipler[i], 1);
       st.el.innerHTML = soruEkrani(s, `<span class="rozet">🦉 Deneme ${i + 1} / ${tipler.length}</span>`);
-      const oku = () => Ses.soyle(`Deneme turu. ${TIPLER[s.tip].yonerge}`);
+      const oku = () => Ses.soyle(`Deneme turu. ${yonerge(s)}`);
       st.el.querySelector('.oku').onclick = oku;
       oku();
       st.el.querySelectorAll('.bs-secenek').forEach(b => b.onclick = () => {
@@ -1037,8 +1106,13 @@
     clearInterval(st.sayac);
     if (st.no >= st.sorular.length) return sinavBitti();
     const { tip, L } = st.sorular[st.no];
-    const s = uret(tip, L), buTur = st.no;
-    st.el.innerHTML = soruEkrani(s, `<span class="rozet">${st.no + 1} / ${st.sorular.length}</span>`);
+    const s = uret(tip, L), buTur = st.no, rozet = `<span class="rozet">${st.no + 1} / ${st.sorular.length}</span>`;
+    // Hafıza turlarında önce ezber ekranı; tur süresi ezberden sonra, yönerge okununca başlar
+    ezberGoster(s, rozet, () => sinavSoruGoster(s, buTur, rozet));
+  }
+
+  function sinavSoruGoster(s, buTur, rozet) {
+    st.el.innerHTML = soruEkrani(s, rozet);
 
     let kalan = SINAV_SURE, bitti = false, sureBasladi = false;
     const sureEl = st.el.querySelector('.bs-sure');
@@ -1063,7 +1137,7 @@
         if (kalan <= 0) gec(null);
       }, 1000);
     };
-    const oku = () => Ses.soyle(TIPLER[s.tip].yonerge, sureyiBaslat);
+    const oku = () => Ses.soyle(yonerge(s), sureyiBaslat);
     st.el.querySelector('.oku').onclick = oku;
     oku();
     // Doğru/yanlış gösterilmez; seçim kısa bir an işaretlenip geçilir
@@ -1122,8 +1196,8 @@
     const hatalar = st.sonuc.hatalar;
     if (j >= hatalar.length) return sonucGoster();
     const c = hatalar[j];
-    st.el.innerHTML = soruEkrani(c.s, `<span class="rozet">Bir daha bakalım ${j + 1} / ${hatalar.length}</span>`);
-    st.el.querySelector('.oku').onclick = () => Ses.soyle(TIPLER[c.s.tip].yonerge);
+    st.el.innerHTML = soruEkrani(c.s.ezber ? { ...c.s, soru: c.s.ezber } : c.s, `<span class="rozet">Bir daha bakalım ${j + 1} / ${hatalar.length}</span>`);
+    st.el.querySelector('.oku').onclick = () => Ses.soyle(yonerge(c.s));
     aciklamaGoster(c.s, c.secilen, () => inceleme(j + 1), c.secilen === null ? 'Bu turda zaman bitti. ' : '');
   }
 
