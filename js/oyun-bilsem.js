@@ -22,6 +22,7 @@
     dondurme: { ad: 'Dönen Küpler', em: '🔄', yonerge: 'Bu küp yapısını döndürürsek hangisine benzer?' },
     katlama: { ad: 'Kâğıt Katlama', em: '📄', yonerge: 'Kâğıt katlandı ve delindi. Kâğıdı açınca nasıl görünür?' },
     parca: { ad: 'Parça Birleştir', em: '🔗', yonerge: 'Bu parçaları birleştirirsek hangi şekli yaparız?' },
+    sayi: { ad: 'Sayı Treni', em: '🚂', yonerge: 'Vagonlardaki sayılar bir kurala göre dizilmiş. Soru işaretinin yerine hangi sayı gelir?' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
 
@@ -798,6 +799,39 @@
       soru: `<div class="bs-dizi">${parcalar.map((p, i) => `<div class="bs-kutu">${hSvg(goster(p), renkler[i], c)}</div>`).join(arti)}${OK}${BOS}</div>`,
       secenek: hepsi.map(h => hSvg(goster(h), '#b2bec3', c)), dogru: hepsi.indexOf(butun),
       aciklama: `Önce kareleri say: ${parcalar.map(p => p.length).join(' + ')} = ${n} kare. Doğru şekil de ${n} kareden oluşur ve parçalar ona boşluk kalmadan, taşmadan oturur.${L === 3 ? ' Parçaları döndürerek yerleştirmeyi dene.' : ' Parçaları kafanda yan yana koyup şekle yerleştir.'} Diğer şekillerde ya boşluk kalır ya da parça dışarı taşar.`,
+    };
+  };
+
+  // Sayı örüntüsü (1. sınıf: 20'ye kadar). Sayılar tren vagonlarında gösterilir.
+  function vagon(metin, renk, bos) {
+    return svg(`<rect x="8" y="18" width="84" height="56" rx="10" fill="${bos ? '#fff' : renk}" stroke="${bos ? '#6c5ce7' : '#2d3436'}" stroke-width="3" ${bos ? 'stroke-dasharray="6 4"' : ''}/>` +
+      `<circle cx="28" cy="82" r="9" fill="#2d3436"/><circle cx="72" cy="82" r="9" fill="#2d3436"/>` +
+      `<text x="50" y="47" class="bs-rakam" ${bos ? 'style="fill:#6c5ce7"' : 'style="fill:#fff;stroke:#2d3436;stroke-width:4;paint-order:stroke"'}>${metin}</text>`);
+  }
+  U.sayi = L => {
+    let dizi, kural, eksik = 5;
+    const tur = OP.sec(L === 1 ? ['art1', 'art2', 'azal1'] : L === 2 ? ['art', 'azal', 'tekrar'] : ['buyuyen', 'iniCik', 'ortada']);
+    if (tur === 'art1') { const b = OP.rastgele(1, 12); dizi = [0, 1, 2, 3, 4, 5].map(i => b + i); kural = 'Her vagonda sayı 1 artıyor.'; }
+    if (tur === 'art2') { const b = OP.rastgele(0, 8); dizi = [0, 1, 2, 3, 4, 5].map(i => b + 2 * i); kural = 'Her vagonda sayı 2 artıyor.'; }
+    if (tur === 'azal1') { const b = OP.rastgele(8, 20); dizi = [0, 1, 2, 3, 4, 5].map(i => b - i); kural = 'Her vagonda sayı 1 azalıyor.'; }
+    if (tur === 'art') { const a = OP.sec([3, 4]), b = OP.rastgele(0, 20 - 5 * a); dizi = [0, 1, 2, 3, 4, 5].map(i => b + a * i); kural = `Her vagonda sayı ${a} artıyor.`; }
+    if (tur === 'azal') { const a = OP.sec([2, 3]), b = OP.rastgele(5 * a, 20); dizi = [0, 1, 2, 3, 4, 5].map(i => b - a * i); kural = `Her vagonda sayı ${a} azalıyor.`; }
+    if (tur === 'tekrar') { const p = OP.karistir([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3); dizi = [0, 1, 2, 3, 4, 5].map(i => p[i % 3]); kural = `Üç sayı hep aynı sırayla tekrar ediyor: ${p.join(', ')}.`; }
+    if (tur === 'buyuyen') { const b = OP.rastgele(1, 4); dizi = [b]; for (let i = 1; i < 6; i++) dizi.push(dizi[i - 1] + i); kural = 'Artış her seferinde 1 fazla oluyor: önce 1, sonra 2, sonra 3 artıyor.'; }
+    if (tur === 'iniCik') { const b = OP.rastgele(1, 8); dizi = [b]; for (let i = 1; i < 6; i++) dizi.push(dizi[i - 1] + (i % 2 ? 3 : -1)); kural = 'Sayılar bir 3 artıyor, bir 1 azalıyor.'; }
+    if (tur === 'ortada') { const a = OP.sec([2, 3, 4]), b = OP.rastgele(0, 20 - 5 * a); dizi = [0, 1, 2, 3, 4, 5].map(i => b + a * i); eksik = OP.rastgele(1, 4); kural = `Her vagonda sayı ${a} artıyor; eksik vagon ortada.`; }
+    const cevap = dizi[eksik];
+    const adaylar = OP.karistir([cevap - 1, cevap + 1, cevap - 2, cevap + 2, dizi[eksik - 1], cevap + 10].filter(n => n >= 0 && n <= 30 && n !== cevap));
+    const yanlis = [...new Set(adaylar)].slice(0, 3);
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([cevap, ...yanlis]), renk = OP.karistir(RENK.slice());
+    const onceki = eksik > 0 ? dizi[eksik - 1] : null, fark = onceki !== null ? cevap - onceki : 0;
+    const hesap = tur === 'tekrar' ? `Sıradaki ${cevap}.`
+      : onceki !== null ? `${onceki} ${fark >= 0 ? '+' : '−'} ${Math.abs(fark)} = ${cevap}.` : `Eksik sayı ${cevap}.`;
+    return {
+      soru: `<div class="bs-dizi bs-tren">${dizi.map((n, i) => `<div class="bs-kutu">${i === eksik ? vagon('?', '', true) : vagon(n, renk[i % renk.length])}</div>`).join('')}<div class="bs-lokomotif">🚂</div></div>`,
+      secenek: hepsi.map(n => svg(`<text x="50" y="52" class="bs-rakam">${n}</text>`)), dogru: hepsi.indexOf(cevap),
+      aciklama: `${kural} ${hesap}`,
     };
   };
 

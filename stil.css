@@ -504,3 +504,6 @@ button { font-family: inherit; border: 0; cursor: pointer; color: inherit; backg
 .bs-baykus.konusuyor { animation: bs-konus .5s ease-in-out infinite alternate; }
 @keyframes bs-konus { from { transform: rotate(-6deg) scale(1); } to { transform: rotate(6deg) scale(1.06); } }
 .bs-butonlar .yuvarlak { align-self: center; }
+.bs-tren { gap: 4px; flex-wrap: nowrap; }
+.bs-tren .bs-kutu { width: clamp(52px, min(9.5vw, 15vh), 120px); border: 0; background: none; }
+.bs-lokomotif { font-size: clamp(44px, 7vw, 90px); transform: scaleX(-1); }
