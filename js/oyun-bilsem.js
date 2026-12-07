@@ -20,6 +20,7 @@
     denge: { ad: 'Meyve Terazisi', em: '⚖️', yonerge: 'Teraziler dengede. Soru işaretinin yerine hangisi gelmeli?' },
     gorunum: { ad: 'Kuş Bakışı', em: '🦅', yonerge: 'Bu yapıya tam yukarıdan bakınca nasıl görünür?' },
     dondurme: { ad: 'Dönen Küpler', em: '🔄', yonerge: 'Bu küp yapısını döndürürsek hangisine benzer?' },
+    katlama: { ad: 'Kâğıt Katlama', em: '📄', yonerge: 'Kâğıt katlandı ve delindi. Kâğıdı açınca nasıl görünür?' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
 
@@ -611,6 +612,81 @@
       soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis">${vSvg(v)}</div><div class="bs-ok">🔄</div>${BOS}</div>`,
       secenek: hepsi.map(vSvg), dogru: hepsi.indexOf(dogruV),
       aciklama: `Yapıyı döndürünce küpler birbirinden ayrılmaz; yalnız baktığımız yön değişir. ${L < 3 ? `Önce ${RENK_AD[ilk.r]} küpü bul, yanında ve üstünde hangi renkler var bak; döndürünce de aynı renkler onun yanında olmalı.` : 'Bir küpü seç, komşularına bak; döndürünce de komşuları aynı olmalı.'} Aynadaki gibi ters dönmüş ya da küpü yer değiştirmiş yapılar uymaz.`,
+    };
+  };
+
+  // Kâğıt katlama: 4x4 hücreli kare kâğıt bir ya da iki kez katlanır, katlı hâlde delinir; açılınca delikler katlama çizgisine göre aynalanır
+  const KH = 20, KX = 10; // hücre boyu, kâğıdın kenar boşluğu
+  const hMerkez = (c, r) => [KX + c * KH + KH / 2, KX + r * KH + KH / 2];
+  function okEgri(x1, y1, x2, y2) {
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1;
+    const qx = mx - dy * 0.6, qy = my + dx * 0.6; // kontrol noktası: dik yönde kavis
+    const a = Math.atan2(y2 - qy, x2 - qx), u = 9;
+    const uc = [[x2, y2], [x2 - u * Math.cos(a - 0.45), y2 - u * Math.sin(a - 0.45)], [x2 - u * Math.cos(a + 0.45), y2 - u * Math.sin(a + 0.45)]];
+    return `<path d="M${x1} ${y1}Q${qx.toFixed(1)} ${qy.toFixed(1)} ${x2} ${y2}" fill="none" stroke="#e17055" stroke-width="4" stroke-linecap="round"/>` +
+      `<polygon points="${uc.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="#e17055"/>`;
+  }
+  // bolge: {c0,c1,r0,r1} kâğıdın görünen kısmı (hücre aralığı, dahil)
+  function kagit(bolge, delikler, cizgi, ok) {
+    const { c0, c1, r0, r1 } = bolge;
+    let s = `<rect x="${KX}" y="${KX}" width="${4 * KH}" height="${4 * KH}" fill="none" stroke="#dfe4ea" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    s += `<rect x="${KX + c0 * KH}" y="${KX + r0 * KH}" width="${(c1 - c0 + 1) * KH}" height="${(r1 - r0 + 1) * KH}" fill="#fff6d5" stroke="#2d3436" stroke-width="2"/>`;
+    if (cizgi) s += `<line x1="${cizgi[0]}" y1="${cizgi[1]}" x2="${cizgi[2]}" y2="${cizgi[3]}" stroke="#2d3436" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+    delikler.forEach(k => { const [x, y] = hMerkez(...k.split(',').map(Number)); s += `<circle cx="${x}" cy="${y}" r="5.5" fill="#2d3436"/>`; });
+    if (ok) s += okEgri(...ok);
+    return svg(s);
+  }
+  const TAM = { c0: 0, c1: 3, r0: 0, r1: 3 };
+  const dikAyna = k => { const [c, r] = k.split(',').map(Number); return `${3 - c},${r}`; };
+  const yatAyna = k => { const [c, r] = k.split(',').map(Number); return `${c},${3 - r}`; };
+  const ortaAyna = k => dikAyna(yatAyna(k));
+
+  U.katlama = L => {
+    const dikSag = Math.random() < 0.5, yatAlt = Math.random() < 0.5;
+    const ilkDikey = L === 3 || Math.random() < 0.5;
+    const yariDik = dikSag ? { c0: 2, c1: 3, r0: 0, r1: 3 } : { c0: 0, c1: 1, r0: 0, r1: 3 };
+    const yariYat = yatAlt ? { c0: 0, c1: 3, r0: 2, r1: 3 } : { c0: 0, c1: 3, r0: 0, r1: 1 };
+    const DIK = [50, 8, 50, 92], YAT = [8, 50, 92, 50];
+    const okDik = dikSag ? [30, 50, 70, 50] : [70, 50, 30, 50], okYat = yatAlt ? [50, 30, 50, 70] : [50, 70, 50, 30];
+    let son, paneller, ac, adim;
+    if (L < 3) {
+      son = ilkDikey ? yariDik : yariYat;
+      paneller = [kagit(TAM, [], ilkDikey ? DIK : YAT, ilkDikey ? okDik : okYat)];
+      ac = s => [...new Set([...s, ...s.map(ilkDikey ? dikAyna : yatAyna)])];
+    } else {
+      son = { c0: yariDik.c0, c1: yariDik.c1, r0: yariYat.r0, r1: yariYat.r1 };
+      const ikinciOk = [(yariDik.c0 + 1) * KH + KX, okYat[1], (yariDik.c0 + 1) * KH + KX, okYat[3]];
+      paneller = [kagit(TAM, [], DIK, okDik), kagit(yariDik, [], [KX + yariDik.c0 * KH - 2, 50, KX + (yariDik.c1 + 1) * KH + 2, 50], ikinciOk)];
+      ac = s => [...new Set([...s, ...s.map(dikAyna), ...s.map(yatAyna), ...s.map(ortaAyna)])];
+    }
+    // Delik(ler) katlı kâğıdın üstünde
+    const yerler = [];
+    for (let c = son.c0; c <= son.c1; c++) for (let r = son.r0; r <= son.r1; r++) yerler.push(`${c},${r}`);
+    const delik = OP.karistir(yerler).slice(0, L === 2 ? 2 : 1);
+    paneller.push(kagit(son, delik));
+    const dogru = ac(delik);
+    const yanlisAday = [
+      delik, // hiç açılmamış gibi
+      [...new Set([...delik, ...delik.map(ilkDikey && L < 3 ? yatAyna : dikAyna)])], // yanlış çizgiye göre aynalanmış
+      [...new Set([...delik, ...delik.map(ortaAyna)])], // çapraz karşıya
+      delik.map(ilkDikey && L < 3 ? dikAyna : ortaAyna), // yalnız karşı taraf
+      L === 3 ? [...new Set([...delik, ...delik.map(dikAyna)])] : [...new Set([...dogru, ...delik.map(ortaAyna)])],
+      L === 3 ? [...new Set([...delik, ...delik.map(yatAyna)])] : dogru.map(k => { const [c, r] = k.split(',').map(Number); return `${c},${(r + 1) % 4}`; }),
+      L === 3 ? dogru.slice(0, 3) : dogru.slice(0, 1),
+    ];
+    const anah = s => [...s].sort().join(';');
+    const gorulen = new Set([anah(dogru)]), yanlis = [];
+    for (const a of [yanlisAday[0], ...OP.karistir(yanlisAday.slice(1))]) {
+      if (yanlis.length < 3 && a.length && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
+    }
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([dogru, ...yanlis]);
+    adim = L < 3
+      ? `Kâğıt ikiye katlandı, delik iki kattan birden geçti. Açınca her deliğin, katlama çizgisinin öbür yanında aynadaki gibi bir eşi olur. Yani ${dogru.length} delik olur.`
+      : 'Kâğıt iki kez katlandı, dört kat oldu. Tek delik dört kattan birden geçti. Açınca 4 delik olur: iki katlama çizgisine göre de aynadaki gibi.';
+    return {
+      soru: `<div class="bs-dizi">${paneller.map(p => `<div class="bs-kutu">${p}</div>`).join(OK)}${OK}${BOS}</div>`,
+      secenek: hepsi.map(s => kagit(TAM, s)), dogru: hepsi.indexOf(dogru), aciklama: adim,
     };
   };
 
