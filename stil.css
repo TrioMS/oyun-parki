@@ -497,3 +497,10 @@ button { font-family: inherit; border: 0; cursor: pointer; color: inherit; backg
 @media (orientation: portrait) {
   .bs-secenekler, .bs-secenekler.yalniz { grid-template-columns: repeat(2, minmax(0, min(24vh, 220px))); }
 }
+
+/* Bilge Baykuş sesli rehber */
+.bs-rehber { max-width: 820px; margin: 0 auto; text-align: center; }
+.bs-baykus { font-size: clamp(80px, 14vh, 130px); line-height: 1; filter: drop-shadow(0 6px 0 rgba(0, 0, 0, .15)); }
+.bs-baykus.konusuyor { animation: bs-konus .5s ease-in-out infinite alternate; }
+@keyframes bs-konus { from { transform: rotate(-6deg) scale(1); } to { transform: rotate(6deg) scale(1.06); } }
+.bs-butonlar .yuvarlak { align-self: center; }

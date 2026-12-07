@@ -8,17 +8,17 @@
   const RENK = ['#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#ff8c1a'];
   const SEKILLER = ['daire', 'kare', 'ucgen', 'yildiz', 'kalp', 'arti'];
   const TIPLER = {
-    oruntu: { ad: 'Örüntü', em: '🔁', yonerge: 'Sıradaki şekil hangisi?' },
-    matris: { ad: 'Matris', em: '🔲', yonerge: 'Soru işaretinin yerine hangisi gelmeli?' },
-    benzesim: { ad: 'Benzeşim', em: '↔️', yonerge: 'İlk iki şekil nasıl değiştiyse, soru işaretinin yerine hangisi gelir?' },
-    farkli: { ad: 'Farklı Olan', em: '👀', yonerge: 'Diğerlerinden farklı olan hangisi?' },
-    yansima: { ad: 'Yansıma', em: '🪞', yonerge: 'Şeklin aynadaki görüntüsü hangisi?' },
-    golge: { ad: 'Gölge', em: '🌑', yonerge: 'Bu şeklin gölgesi hangisi?' },
-    kup: { ad: 'Küp Sayma', em: '🧊', yonerge: 'Burada kaç küp var? Arkada saklananları da say.' },
-    desen: { ad: 'Desen Tamamlama', em: '🧩', yonerge: 'Boşluğa hangi parça gelmeli?' },
-    sifre: { ad: 'Şifreleme', em: '🔐', yonerge: 'Her şeklin bir sayısı var. Alttaki şekillerin şifresi hangisi?' },
-    denge: { ad: 'Figürsel Eşitlik', em: '⚖️', yonerge: 'Teraziler dengede. Soru işaretinin yerine hangisi gelmeli?' },
-    gorunum: { ad: 'Küp Görünüm', em: '👁️', yonerge: 'Bu yapıya tam yukarıdan bakınca nasıl görünür?' },
+    oruntu: { ad: 'Sıradaki Ne?', em: '🔁', yonerge: 'Sıradaki şekil hangisi?' },
+    matris: { ad: 'Kare Bulmaca', em: '🔲', yonerge: 'Soru işaretinin yerine hangisi gelmeli?' },
+    benzesim: { ad: 'Sihirli Değişim', em: '🪄', yonerge: 'İlk iki şekil nasıl değiştiyse, soru işaretinin yerine hangisi gelir?' },
+    farkli: { ad: 'Farklıyı Bul', em: '👀', yonerge: 'Diğerlerinden farklı olan hangisi?' },
+    yansima: { ad: 'Sihirli Ayna', em: '🪞', yonerge: 'Şeklin aynadaki görüntüsü hangisi?' },
+    golge: { ad: 'Gölge Avı', em: '🌑', yonerge: 'Bu şeklin gölgesi hangisi?' },
+    kup: { ad: 'Küp Kulesi', em: '🧊', yonerge: 'Burada kaç küp var? Arkada saklananları da say.' },
+    desen: { ad: 'Eksik Parça', em: '🧩', yonerge: 'Boşluğa hangi parça gelmeli?' },
+    sifre: { ad: 'Şifre Çöz', em: '🔐', yonerge: 'Her şeklin bir sayısı var. Alttaki şekillerin şifresi hangisi?' },
+    denge: { ad: 'Meyve Terazisi', em: '⚖️', yonerge: 'Teraziler dengede. Soru işaretinin yerine hangisi gelmeli?' },
+    gorunum: { ad: 'Kuş Bakışı', em: '🦅', yonerge: 'Bu yapıya tam yukarıdan bakınca nasıl görünür?' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
 
@@ -572,7 +572,7 @@
     durdur();
     const sev = st.seviye;
     st.el.innerHTML = `<div class="secim">
-      <h2>Hangi soru tipini çalışalım?</h2>
+      <h2>Hangi oyunu oynayalım?</h2>
       <div class="segment">${['Kolay', 'Orta', 'Zor'].map((a, i) =>
         `<button data-l="${i + 1}" class="${sev === i + 1 ? 'secili' : ''}">${a}</button>`).join('')}</div>
       <div class="bs-tipler">${Object.entries(TIPLER).map(([k, t]) =>
@@ -596,7 +596,7 @@
   function alistirmaSoru() {
     const TOPLAM = 8;
     if (st.no >= TOPLAM) {
-      return OP.kutla(st.puan === TOPLAM ? 'Hepsini bildin! 🧠' : `${TOPLAM} sorudan ${st.puan} tanesini bildin!`, Math.max(1, st.puan), alistirmaMenu);
+      return OP.kutla(st.puan === TOPLAM ? 'Hepsini bildin! 🧠' : `${TOPLAM} turdan ${st.puan} tanesini bildin!`, Math.max(1, st.puan), alistirmaMenu);
     }
     const s = uret(st.tip, st.seviye);
     const ilerleme = `<div class="ilerleme">${Array.from({ length: TOPLAM }, (_, i) => `<i class="${i < st.no ? 'tamam' : i === st.no ? 'simdi' : ''}"></i>`).join('')}</div>`;
@@ -629,14 +629,14 @@
     st.sinav = false;
     const g = gecmis().slice(-5).reverse();
     st.el.innerHTML = `<div class="secim">
-      <h2>📝 Sınav Provası</h2>
+      <h2>🦉 Bilge Baykuş'la Prova</h2>
       <div class="segment">
-        <button data-adet="20" class="${st.adet === 20 ? 'secili' : ''}">Kısa · 20 soru</button>
-        <button data-adet="40" class="${st.adet === 40 ? 'secili' : ''}">Uzun · 40 soru</button>
+        <button data-adet="20" class="${st.adet === 20 ? 'secili' : ''}">Kısa · 20 tur</button>
+        <button data-adet="40" class="${st.adet === 40 ? 'secili' : ''}">Uzun · 40 tur</button>
       </div>
-      <button class="buyuk-btn bas" id="bs-basla">Başla ▶</button>
+      <button class="buyuk-btn bas" id="bs-basla">Oyna ▶</button>
       ${g.length ? `<div class="bs-gecmis"><b>Son provalar</b>${g.map(x =>
-        `<div>${x.tarih} — <b>${x.dogru}/${x.toplam}</b> doğru${x.zayif ? ` · Zorlandığı: ${x.zayif}` : ''}</div>`).join('')}</div>` : ''}
+        `<div>${x.tarih} — <b>${x.dogru}/${x.toplam}</b>${x.zayif ? ` · Zorlandığı: ${x.zayif}` : ''}</div>`).join('')}</div>` : ''}
     </div>`;
     st.el.querySelectorAll('[data-adet]').forEach(b => b.onclick = () => {
       Ses.tik();
@@ -644,18 +644,43 @@
       localStorage.setItem('op_bilsem_adet', st.adet);
       st.el.querySelectorAll('[data-adet]').forEach(x => x.classList.toggle('secili', x === b));
     });
-    st.el.querySelector('#bs-basla').onclick = () => { Ses.tik(); ornekler(); };
+    st.el.querySelector('#bs-basla').onclick = () => { Ses.tik(); tanisma(); };
   }
 
-  // Gerçek uygulamada olduğu gibi sınavdan önce örnek sorular (geri bildirimli)
+  // Sesli rehber ekranı: baykuş konuşur, konuşma bitince düğme belirir (dokununca hemen de geçilebilir)
+  function rehber(baslik, metin, dugme, sonra) {
+    durdur();
+    st.el.innerHTML = `<div class="secim bs-rehber">
+      <div class="bs-baykus konusuyor">🦉</div>
+      <h2>${baslik}</h2>
+      <p class="bs-bilgi">${metin}</p>
+      <div class="bs-butonlar"><button class="yuvarlak oku" aria-label="Tekrar dinle">🔈</button><button class="buyuk-btn bas" id="bs-devam">${dugme}</button></div>
+    </div>`;
+    const baykus = st.el.querySelector('.bs-baykus');
+    const konus = () => { baykus.classList.add('konusuyor'); Ses.soyle(metin.replace(/<br>/g, ' '), () => baykus.classList.remove('konusuyor')); };
+    st.el.querySelector('.oku').onclick = konus;
+    st.el.querySelector('#bs-devam').onclick = () => { Ses.tik(); sonra(); };
+    konus();
+  }
+
+  function tanisma() {
+    rehber(`Merhaba ${OP.isim}!`,
+      `Ben Bilge Baykuş. Seninle şekillerle, renklerle ve küplerle dolu bir zeka oyunu oynayacağız.<br>
+      Her turda sana ne yapacağını ben söyleyeceğim. Önce beni dikkatle dinle, sonra aşağıdaki dört resimden doğru olana dokun.<br>
+      Sözümü kaçırırsan hoparlöre dokun, tekrar söylerim. Hadi önce üç deneme turu yapalım!`,
+      'Deneme turlarına başla ▶', ornekler);
+  }
+
+  // Başta deneme turları: yanlışta doğrusu ve mantığı gösterilir
   function ornekler() {
     const tipler = ['oruntu', 'farkli', 'matris'];
     let i = 0;
     const sonraki = () => {
       if (i >= tipler.length) return hazirMi();
+      durdur();
       const s = uret(tipler[i], 1);
-      st.el.innerHTML = soruEkrani(s, `<span class="rozet">Örnek ${i + 1} / ${tipler.length}</span>`);
-      const oku = () => Ses.soyle(`Bu bir örnek soru. ${TIPLER[s.tip].yonerge}`);
+      st.el.innerHTML = soruEkrani(s, `<span class="rozet">🦉 Deneme ${i + 1} / ${tipler.length}</span>`);
+      const oku = () => Ses.soyle(`Deneme turu. ${TIPLER[s.tip].yonerge}`);
       st.el.querySelector('.oku').onclick = oku;
       oku();
       st.el.querySelectorAll('.bs-secenek').forEach(b => b.onclick = () => {
@@ -675,19 +700,17 @@
   }
 
   function hazirMi() {
-    st.el.innerHTML = `<div class="secim">
-      <h2>Örnekler bitti. Şimdi prova başlıyor!</h2>
-      <p class="bs-bilgi">Her soruda düşünmek için süren var. Son 10 saniyede sağ üstte sayı çıkar.<br>Cevabına dokununca sonraki soruya geçilir.</p>
-      <button class="buyuk-btn bas" id="bs-hazir">Hazırım ▶</button>
-    </div>`;
-    Ses.soyle('Örnekler bitti. Şimdi prova başlıyor. Hazır olunca başla düğmesine dokun.');
-    st.el.querySelector('#bs-hazir').onclick = () => { Ses.tik(); sinavBasla(); };
+    rehber('Deneme turları bitti!',
+      `Şimdi asıl oyun başlıyor. Artık sana doğru mu yanlış mı olduğunu söylemeyeceğim, bunu en sonda birlikte göreceğiz.<br>
+      Her turda düşünmek için zamanın var. Sağ üstte kırmızı sayılar çıkarsa zaman bitiyor demektir, hemen seçimini yap.<br>
+      Hazır olunca oyna düğmesine dokun.`,
+      'Oyna ▶', sinavBasla);
   }
 
   function sinavBasla() {
     st.sinav = true;
     const tipler = Object.keys(TIPLER);
-    // Her tipten dengeli dağılım; zorluk sınav ilerledikçe artar
+    // Her tipten dengeli dağılım; zorluk ilerledikçe artar
     const sira = [];
     while (sira.length < st.adet) sira.push(...OP.karistir(tipler.slice()));
     st.sorular = sira.slice(0, st.adet).map((tip, n) => ({ tip, L: n < st.adet / 3 ? 1 : n < 2 * st.adet / 3 ? 2 : 3 }));
@@ -701,13 +724,10 @@
     clearInterval(st.sayac);
     if (st.no >= st.sorular.length) return sinavBitti();
     const { tip, L } = st.sorular[st.no];
-    const s = uret(tip, L);
+    const s = uret(tip, L), buTur = st.no;
     st.el.innerHTML = soruEkrani(s, `<span class="rozet">${st.no + 1} / ${st.sorular.length}</span>`);
-    const oku = () => Ses.soyle(TIPLER[s.tip].yonerge);
-    st.el.querySelector('.oku').onclick = oku;
-    oku();
 
-    let kalan = SINAV_SURE, bitti = false;
+    let kalan = SINAV_SURE, bitti = false, sureBasladi = false;
     const sureEl = st.el.querySelector('.bs-sure');
     const gec = (secilen) => {
       if (bitti) return;
@@ -717,15 +737,23 @@
       st.no++;
       bekle(sinavSoru, secilen === null ? 300 : 450);
     };
-    st.sayac = setInterval(() => {
-      kalan--;
-      if (kalan <= 10) {
-        sureEl.classList.remove('gizli');
-        sureEl.textContent = kalan;
-      }
-      if (kalan <= 0) gec(null);
-    }, 1000);
-    // Sınavda doğru/yanlış gösterilmez; seçim kısa bir an işaretlenip geçilir
+    // Süre, yönerge sesli okunup bitince başlar (dinlerken zaman kaybetmesin)
+    const sureyiBaslat = () => {
+      if (sureBasladi || bitti || st.no !== buTur) return;
+      sureBasladi = true;
+      st.sayac = setInterval(() => {
+        kalan--;
+        if (kalan <= 10) {
+          sureEl.classList.remove('gizli');
+          sureEl.textContent = kalan;
+        }
+        if (kalan <= 0) gec(null);
+      }, 1000);
+    };
+    const oku = () => Ses.soyle(TIPLER[s.tip].yonerge, sureyiBaslat);
+    st.el.querySelector('.oku').onclick = oku;
+    oku();
+    // Doğru/yanlış gösterilmez; seçim kısa bir an işaretlenip geçilir
     st.el.querySelectorAll('.bs-secenek').forEach(b => b.onclick = () => {
       if (bitti) return;
       b.classList.add('isaretli');
@@ -752,6 +780,7 @@
     localStorage.setItem('op_bilsem_gecmis', JSON.stringify(g.slice(-20)));
     st.sonuc = { dogru, toplam, bos, dk, sirali, hatalar: st.cevaplar.filter(c => c.sonuc !== 'dogru') };
     sonucGoster();
+    Ses.soyle(`Tebrikler ${OP.isim}, oyunu bitirdin! ${toplam} turun ${dogru} tanesini bildin. Kaçırdıklarına birlikte bakabiliriz.`);
   }
 
   function sonucGoster() {
@@ -759,11 +788,11 @@
     const { dogru, toplam, bos, dk, sirali, hatalar } = st.sonuc;
     st.el.innerHTML = `<div class="secim">
       <h2>Prova bitti! ${dogru} / ${toplam}</h2>
-      <p class="bs-bilgi">${bos ? `${bos} soru süre bittiği için boş kaldı · ` : ''}Süre: ${dk} dk</p>
+      <p class="bs-bilgi">${bos ? `${bos} turda zaman bitti · ` : ''}Süre: ${dk} dk</p>
       <div class="bs-sonuc">${sirali.map(([k, t]) => `<div class="bs-satir">
         <span>${TIPLER[k].em} ${TIPLER[k].ad}</span><span class="bs-cubuk"><i style="width:${Math.round(100 * t.d / t.n)}%"></i></span><b>${t.d}/${t.n}</b></div>`).join('')}</div>
       <div class="bs-butonlar">
-        ${hatalar.length ? `<button class="buyuk-btn bas bs-ikincil" id="bs-incele">Yanlışlarıma bak 🔍</button>` : ''}
+        ${hatalar.length ? `<button class="buyuk-btn bas bs-ikincil" id="bs-incele">Kaçırdıklarıma bak 🔍</button>` : ''}
         <button class="buyuk-btn bas" id="bs-tamam">Tamam</button>
       </div>
     </div>`;
@@ -780,9 +809,9 @@
     const hatalar = st.sonuc.hatalar;
     if (j >= hatalar.length) return sonucGoster();
     const c = hatalar[j];
-    st.el.innerHTML = soruEkrani(c.s, `<span class="rozet">Yanlış ${j + 1} / ${hatalar.length}</span>`);
+    st.el.innerHTML = soruEkrani(c.s, `<span class="rozet">Bir daha bakalım ${j + 1} / ${hatalar.length}</span>`);
     st.el.querySelector('.oku').onclick = () => Ses.soyle(TIPLER[c.s.tip].yonerge);
-    aciklamaGoster(c.s, c.secilen, () => inceleme(j + 1), c.secilen === null ? 'Bu soruda süre bitti. ' : '');
+    aciklamaGoster(c.s, c.secilen, () => inceleme(j + 1), c.secilen === null ? 'Bu turda zaman bitti. ' : '');
   }
 
   function baslat(el, mod) {
@@ -795,6 +824,6 @@
     return durdur;
   }
 
-  OP.kaydet({ id: 'bilsem-prova', ad: 'Sınav Provası', emoji: '📝', renk: '#1e3799', bolum: 'bilsem', baslat: el => baslat(el, 'prova') });
-  OP.kaydet({ id: 'bilsem-alistirma', ad: 'Alıştırma', emoji: '🧠', renk: '#0c2461', bolum: 'bilsem', baslat: el => baslat(el, 'alistirma') });
+  OP.kaydet({ id: 'bilsem-prova', ad: 'Prova', emoji: '🚀', renk: '#1e3799', bolum: 'bilsem', baslat: el => baslat(el, 'prova') });
+  OP.kaydet({ id: 'bilsem-alistirma', ad: 'Zeka Oyunları', emoji: '🧠', renk: '#0c2461', bolum: 'bilsem', baslat: el => baslat(el, 'alistirma') });
 })();

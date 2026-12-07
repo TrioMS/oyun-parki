@@ -49,10 +49,14 @@ const Ses = (() => {
       if (!this.acik()) return;
       [523, 659, 784, 1047].forEach((f, i) => ton(f, i * 0.12, 0.3));
     },
-    soyle(metin) {
-      if (!this.acik() || !window.speechSynthesis) return;
+    // bitince: okuma bitince (ses kapalıysa hemen) bir kez çağrılır; onend gelmeyen tarayıcılar için süre tahmini yedek
+    soyle(metin, bitince) {
+      let bitti = false;
+      const son = () => { if (!bitti) { bitti = true; if (bitince) bitince(); } };
+      if (!this.acik() || !window.speechSynthesis) { if (bitince) setTimeout(son, 0); return; }
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(metin);
+      if (bitince) { u.onend = son; u.onerror = son; setTimeout(son, 1500 + metin.length * 90); }
       u.lang = 'tr-TR';
       u.rate = 0.9;
       const v = speechSynthesis.getVoices().find(s => (s.lang || '').toLowerCase().startsWith('tr'));

@@ -83,7 +83,7 @@ function evAc() {
   const ekran = document.getElementById('ekran');
   // Bölümler: bolum'u olmayanlar Oyunlar, bolum: 'bilsem' olanlar BİLSEM başlığı altında
   const kutucuk = o => `<button class="kutucuk bas" style="--r:${o.renk}" data-id="${o.id}"><span class="em">${o.emoji}</span>${o.ad}</button>`;
-  const BOLUMLER = [['', '🎮 Oyunlar'], ['bilsem', '🎓 BİLSEM']];
+  const BOLUMLER = [['', '🎮 Oyunlar'], ['bilsem', '🦉 Bilge Baykuş']];
   ekran.innerHTML = `<div class="ana">${BOLUMLER.map(([b, baslik]) => {
     const liste = OP.oyunlar.filter(o => (o.bolum || '') === b);
     return liste.length ? `<h3 class="bolum-baslik">${baslik}</h3>${liste.map(kutucuk).join('')}` : '';
