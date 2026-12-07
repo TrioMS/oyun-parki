@@ -19,6 +19,7 @@
     sifre: { ad: 'Şifre Çöz', em: '🔐', yonerge: 'Her şeklin bir sayısı var. Alttaki şekillerin şifresi hangisi?' },
     denge: { ad: 'Meyve Terazisi', em: '⚖️', yonerge: 'Teraziler dengede. Soru işaretinin yerine hangisi gelmeli?' },
     gorunum: { ad: 'Kuş Bakışı', em: '🦅', yonerge: 'Bu yapıya tam yukarıdan bakınca nasıl görünür?' },
+    dondurme: { ad: 'Dönen Küpler', em: '🔄', yonerge: 'Bu küp yapısını döndürürsek hangisine benzer?' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
 
@@ -520,6 +521,97 @@
       };
     }
     return null;
+  };
+
+  // Küp döndürme: renkli küplerden yapı, dikey eksen etrafında döndürülür.
+  // Yanlışlar: aynadaki hâli, bir küpü yer değiştirmiş hâli, iki rengi yer değiştirmiş hâli (hepsi de döndürülmüş gösterilir)
+  const DG = 3;
+  function tonla(hex, f) {
+    const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255];
+    return '#' + c.map(v => Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)).toString(16).padStart(2, '0')).join('');
+  }
+  const vDon = v => v.map(c => ({ ...c, i: c.j, j: DG - 1 - c.i }));
+  const vAyna = v => v.map(c => ({ ...c, i: DG - 1 - c.i }));
+  function vAnahtar(v) {
+    const mi = Math.min(...v.map(c => c.i)), mj = Math.min(...v.map(c => c.j));
+    return v.map(c => `${c.i - mi},${c.j - mj},${c.k},${c.r}`).sort().join(';');
+  }
+  const vDonler = v => { const d = [v]; for (let t = 1; t < 4; t++) d.push(vDon(d[t - 1])); return d; };
+  const dolu = (v, i, j, k) => v.some(c => c.i === i && c.j === j && c.k === k);
+  function vBagli(v) {
+    const g = new Set([0]), kuyruk = [0];
+    while (kuyruk.length) {
+      const a = v[kuyruk.pop()];
+      v.forEach((b, n) => {
+        if (!g.has(n) && Math.abs(a.i - b.i) + Math.abs(a.j - b.j) + Math.abs(a.k - b.k) === 1) { g.add(n); kuyruk.push(n); }
+      });
+    }
+    return g.size === v.length;
+  }
+  // Boş ve desteği olan (yerde ya da altı dolu) komşu yerler
+  function vBosYerler(v) {
+    const yer = [];
+    v.forEach(c => [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1]].forEach(([a, b, d]) => {
+      const i = c.i + a, j = c.j + b, k = c.k + d;
+      if (i < 0 || j < 0 || i >= DG || j >= DG || k > 2 || dolu(v, i, j, k)) return;
+      if (k === 0 || dolu(v, i, j, k - 1)) yer.push({ i, j, k });
+    }));
+    return yer;
+  }
+  function vSvg(v) {
+    const parca = [], tum = [];
+    [...v].sort((a, b) => (a.i + a.j + a.k) - (b.i + b.j + b.k) || a.k - b.k).forEach(c => {
+      const [X, Y] = izoNokta(c.i, c.j, c.k + 1);
+      const ust = [[X, Y], [X + KA, Y + KB], [X, Y + 2 * KB], [X - KA, Y + KB]];
+      const sol = [[X - KA, Y + KB], [X, Y + 2 * KB], [X, Y + 2 * KB + KS], [X - KA, Y + KB + KS]];
+      const sag = [[X, Y + 2 * KB], [X + KA, Y + KB], [X + KA, Y + KB + KS], [X, Y + 2 * KB + KS]];
+      parca.push(yuz(ust, tonla(c.r, 0.35)) + yuz(sol, c.r) + yuz(sag, tonla(c.r, -0.3)));
+    });
+    // Çerçeve en az 2x2x2 boyunda ve yapıya ortalı: küçük yapılar da aynı ölçekte, büyükse sığacak kadar
+    v.forEach(c => { for (const a of [0, 1]) for (const b of [0, 1]) for (const d of [0, 1]) tum.push(izoNokta(c.i + a, c.j + b, c.k + d)); });
+    const xs = tum.map(p => p[0]), ys = tum.map(p => p[1]);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const w = Math.max(Math.max(...xs) - Math.min(...xs), 4 * KA) + 6, h = Math.max(Math.max(...ys) - Math.min(...ys), 4 * KB + 2 * KS) + 6;
+    return svg(parca.join(''), `${(cx - w / 2).toFixed(1)} ${(cy - h / 2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
+  }
+
+  U.dondurme = L => {
+    const n = L === 1 ? 3 : L === 2 ? 4 : 5;
+    const renkler = L === 3 ? OP.karistir(RENK.slice()).slice(0, 3) : OP.karistir(RENK.slice());
+    let v = [{ i: 1, j: 1, k: 0 }];
+    while (v.length < n) v.push(OP.sec(vBosYerler(v)));
+    v = v.map((c, x) => ({ ...c, r: L === 3 ? OP.sec(renkler) : renkler[x] }));
+    const donler = vDonler(v), donAnah = new Set(donler.map(vAnahtar));
+    if (donAnah.size < 4) return null; // döndürünce kendine benzeyen yapı soru olmaz
+    const dogruV = donler[OP.rastgele(1, 3)];
+    const rastgeleDon = w => vDonler(w)[OP.rastgele(0, 3)];
+    const adaylar = [vAyna(v)];
+    for (let t = 0; t < 12; t++) {
+      // Bir küpü (üstü boş olanı) başka yere taşı
+      const ustBos = v.filter(c => !dolu(v, c.i, c.j, c.k + 1));
+      const tasinan = OP.sec(ustBos), kalan = v.filter(c => c !== tasinan);
+      const yer = vBosYerler(kalan).filter(y => !(y.i === tasinan.i && y.j === tasinan.j && y.k === tasinan.k));
+      if (yer.length) { const w = [...kalan, { ...OP.sec(yer), r: tasinan.r }]; if (vBagli(w)) adaylar.push(w); }
+      // İki küpün rengini değiştir
+      const [a, b] = OP.karistir(v.slice()).slice(0, 2);
+      if (a.r !== b.r) adaylar.push(v.map(c => (c === a ? { ...c, r: b.r } : c === b ? { ...c, r: a.r } : c)));
+    }
+    const gorulen = new Set([vAnahtar(dogruV)]), yanlis = [];
+    // Önce ayna (en öğretici yanlış), sonra diğerleri
+    for (const w of [adaylar[0], ...OP.karistir(adaylar.slice(1))]) {
+      if (yanlis.length >= 3) break;
+      if (vDonler(w).some(d => donAnah.has(vAnahtar(d)))) continue; // aslında doğru olanın döndürülmüşü
+      const g = rastgeleDon(w), k = vAnahtar(g);
+      if (!gorulen.has(k)) { gorulen.add(k); yanlis.push(g); }
+    }
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([dogruV, ...yanlis]);
+    const ilk = v.find(c => c.k === 0);
+    return {
+      soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis">${vSvg(v)}</div><div class="bs-ok">🔄</div>${BOS}</div>`,
+      secenek: hepsi.map(vSvg), dogru: hepsi.indexOf(dogruV),
+      aciklama: `Yapıyı döndürünce küpler birbirinden ayrılmaz; yalnız baktığımız yön değişir. ${L < 3 ? `Önce ${RENK_AD[ilk.r]} küpü bul, yanında ve üstünde hangi renkler var bak; döndürünce de aynı renkler onun yanında olmalı.` : 'Bir küpü seç, komşularına bak; döndürünce de komşuları aynı olmalı.'} Aynadaki gibi ters dönmüş ya da küpü yer değiştirmiş yapılar uymaz.`,
+    };
   };
 
   function uret(tip, L) {
