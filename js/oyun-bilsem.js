@@ -21,6 +21,7 @@
     gorunum: { ad: 'Kuş Bakışı', em: '🦅', yonerge: 'Bu yapıya tam yukarıdan bakınca nasıl görünür?' },
     dondurme: { ad: 'Dönen Küpler', em: '🔄', yonerge: 'Bu küp yapısını döndürürsek hangisine benzer?' },
     katlama: { ad: 'Kâğıt Katlama', em: '📄', yonerge: 'Kâğıt katlandı ve delindi. Kâğıdı açınca nasıl görünür?' },
+    parca: { ad: 'Parça Birleştir', em: '🔗', yonerge: 'Bu parçaları birleştirirsek hangi şekli yaparız?' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
 
@@ -687,6 +688,116 @@
     return {
       soru: `<div class="bs-dizi">${paneller.map(p => `<div class="bs-kutu">${p}</div>`).join(OK)}${OK}${BOS}</div>`,
       secenek: hepsi.map(s => kagit(TAM, s)), dogru: hepsi.indexOf(dogru), aciklama: adim,
+    };
+  };
+
+  // Parça-bütün: bir şekil parçalara bölünür; parçalar gösterilir, hangi bütünü yaptıkları sorulur.
+  // Yanlış seçenekler aynı sayıda kareden oluşur ama parçalar onlara boşluksuz oturmaz (kontrol edilir).
+  const PN = 4;
+  const hk = (x, y) => `${x},${y}`;
+  const komsu = ([x, y]) => [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
+  const icinde = ([x, y]) => x >= 0 && y >= 0 && x < PN && y < PN;
+  function hNormal(h) {
+    const mx = Math.min(...h.map(c => c[0])), my = Math.min(...h.map(c => c[1]));
+    return h.map(([x, y]) => [x - mx, y - my]);
+  }
+  const hAnah = h => hNormal(h).map(c => hk(...c)).sort().join(';');
+  const hDon = h => hNormal(h.map(([x, y]) => [-y, x]));
+  const hDonler = h => { const d = [hNormal(h)]; for (let t = 1; t < 4; t++) d.push(hDon(d[t - 1])); return d; };
+  const hKanon = h => hDonler(h).map(hAnah).sort()[0];
+  function hBagli(h) {
+    const s = new Set(h.map(c => hk(...c))), g = new Set([hk(...h[0])]), kuyruk = [h[0]];
+    while (kuyruk.length) komsu(kuyruk.pop()).forEach(c => { const k = hk(...c); if (s.has(k) && !g.has(k)) { g.add(k); kuyruk.push(c); } });
+    return g.size === h.length;
+  }
+  function hBuyut(n) {
+    const h = [[1, 1]];
+    while (h.length < n) {
+      const c = OP.sec(komsu(OP.sec(h)));
+      if (icinde(c) && !h.some(d => d[0] === c[0] && d[1] === c[1])) h.push(c);
+    }
+    return h;
+  }
+  // Parçalar (döndürülebilir) şekle boşluksuz ve taşmadan oturuyor mu?
+  function oturur(sekil, parcalar) {
+    const bos = new Set(hNormal(sekil).map(c => hk(...c)));
+    const dene = i => {
+      if (i === parcalar.length) return bos.size === 0;
+      for (const d of hDonler(parcalar[i])) {
+        for (const yer of [...bos]) {
+          const [bx, by] = yer.split(',').map(Number), [ax, ay] = d[0];
+          const hucreler = d.map(([x, y]) => hk(x - ax + bx, y - ay + by));
+          if (hucreler.every(k => bos.has(k))) {
+            hucreler.forEach(k => bos.delete(k));
+            if (dene(i + 1)) return true;
+            hucreler.forEach(k => bos.add(k));
+          }
+        }
+      }
+      return false;
+    };
+    return dene(0);
+  }
+  // Sabit kare boyuyla çiz: parçalar ve bütünler aynı ölçekte görünsün
+  function hSvg(h, renkler, c) {
+    const n = hNormal(h), w = Math.max(...n.map(p => p[0])) + 1, y = Math.max(...n.map(p => p[1])) + 1;
+    const ox = 50 - w * c / 2, oy = 50 - y * c / 2;
+    return svg(n.map(([x, yy], i) => `<rect x="${(ox + x * c).toFixed(1)}" y="${(oy + yy * c).toFixed(1)}" width="${c}" height="${c}" rx="2" fill="${Array.isArray(renkler) ? renkler[i] : renkler}" stroke="#2d3436" stroke-width="1.8"/>`).join(''));
+  }
+
+  U.parca = L => {
+    const n = L === 1 ? OP.rastgele(4, 5) : L === 2 ? 6 : OP.rastgele(7, 8), k = L === 3 ? 3 : 2;
+    const butun = hBuyut(n);
+    // Bütünü k parçaya böl: tohumlardan büyüt (her parça bağlı kalır)
+    const sahip = new Map(), tohum = OP.karistir(butun.slice()).slice(0, k);
+    tohum.forEach((c, i) => sahip.set(hk(...c), i));
+    const bs = new Set(butun.map(c => hk(...c)));
+    for (let t = 0; t < 500 && sahip.size < n; t++) {
+      const [a, i] = OP.sec([...sahip.entries()]);
+      const c = OP.sec(komsu(a.split(',').map(Number))), kk = hk(...c);
+      if (bs.has(kk) && !sahip.has(kk)) sahip.set(kk, i);
+    }
+    if (sahip.size < n) return null;
+    const parcalar = Array.from({ length: k }, (_, i) => butun.filter(c => sahip.get(hk(...c)) === i));
+    if (parcalar.some(p => p.length < 2)) return null;
+    // Yanlışlar: bir karesi yer değiştirmiş bütünler ve aynı boyda başka şekiller
+    const kanonD = hKanon(butun), adaylar = [];
+    for (let t = 0; t < 40; t++) {
+      const h = butun.slice(), cik = OP.rastgele(0, n - 1);
+      h.splice(cik, 1);
+      const yeni = OP.sec(komsu(OP.sec(h)));
+      if (!icinde(yeni) || h.some(d => d[0] === yeni[0] && d[1] === yeni[1])) continue;
+      h.push(yeni);
+      if (hBagli(h)) adaylar.push(h);
+    }
+    for (let t = 0; t < 10; t++) adaylar.push(hBuyut(n));
+    // Yedek: bir karesi fazla ya da eksik bütünler (aynı boyda yeterli yanlış çıkmazsa)
+    const yedek = [];
+    for (let t = 0; t < 20; t++) {
+      const fazla = butun.slice(), yeni = OP.sec(komsu(OP.sec(butun)));
+      if (icinde(yeni) && !butun.some(d => d[0] === yeni[0] && d[1] === yeni[1])) { fazla.push(yeni); yedek.push(fazla); }
+      const eksik = butun.slice();
+      eksik.splice(OP.rastgele(0, n - 1), 1);
+      if (hBagli(eksik)) yedek.push(eksik);
+    }
+    const gorulen = new Set([kanonD]), yanlis = [];
+    for (const a of [...OP.karistir(adaylar), ...OP.karistir(yedek)]) {
+      if (yanlis.length >= 3) break;
+      const kn = hKanon(a);
+      if (gorulen.has(kn) || oturur(a, parcalar)) continue;
+      gorulen.add(kn);
+      yanlis.push(a);
+    }
+    if (yanlis.length < 3) return null;
+    const c = 80 / PN;
+    const goster = h => (L === 3 ? hDonler(h)[OP.rastgele(0, 3)] : h);
+    const hepsi = OP.karistir([butun, ...yanlis]);
+    const renkler = OP.karistir(RENK.slice());
+    const arti = '<div class="bs-ok">+</div>';
+    return {
+      soru: `<div class="bs-dizi">${parcalar.map((p, i) => `<div class="bs-kutu">${hSvg(goster(p), renkler[i], c)}</div>`).join(arti)}${OK}${BOS}</div>`,
+      secenek: hepsi.map(h => hSvg(goster(h), '#b2bec3', c)), dogru: hepsi.indexOf(butun),
+      aciklama: `Önce kareleri say: ${parcalar.map(p => p.length).join(' + ')} = ${n} kare. Doğru şekil de ${n} kareden oluşur ve parçalar ona boşluk kalmadan, taşmadan oturur.${L === 3 ? ' Parçaları döndürerek yerleştirmeyi dene.' : ' Parçaları kafanda yan yana koyup şekle yerleştir.'} Diğer şekillerde ya boşluk kalır ya da parça dışarı taşar.`,
     };
   };
 
