@@ -25,6 +25,7 @@
     sayi: { ad: 'Sayı Treni', em: '🚂', yonerge: 'Vagonlardaki sayılar bir kurala göre dizilmiş. Soru işaretinin yerine hangi sayı gelir?' },
     hafiza: { ad: 'Aklında Tut', em: '🃏', yonerge: 'Az önce ne gördün?' },
     sinif: { ad: 'Grubunu Bul', em: '🧺', yonerge: 'Sepettekiler aynı gruptan. Hangisi bu sepete girer?' },
+    dikkat: { ad: 'Dikkat Avı', em: '🔍', yonerge: 'Resimlere dikkatle bak.' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
   const yonerge = s => s.yonerge || TIPLER[s.tip].yonerge; // bazı turlar kendi yönergesini getirir
@@ -943,6 +944,69 @@
     if (new Set(sec.map(anahtar)).size < 4) return null;
     const hepsi = OP.karistir(sec);
     return { soru: sepet(uyeler.slice(0, 3).map(f => svg(fig(f)))), secenek: hepsi.map(f => svg(fig(f))), dogru: hepsi.indexOf(uyeler[3]), aciklama };
+  };
+
+  // Görsel dikkat: (a) iki resim arasındaki farkı bul, (b) tıpatıp aynısını bul
+  function sahne(N, k, okVar) {
+    // Resimdeki her şekil (biçim + renk) tek olsun: "hangisi değişti" sorusu karışmasın
+    const sek = okVar ? [...SEKILLER, 'ok'] : SEKILLER;
+    const ciftler = OP.karistir(sek.flatMap(s => RENK.map(r => ({ s, r })))).slice(0, k);
+    return OP.karistir([...Array(N * N).keys()]).slice(0, k).map((y, i) => ({ y, ...ciftler[i], d: ciftler[i].s === 'ok' ? OP.sec([0, 90, 180, 270]) : 0 }));
+  }
+  function tahtaN(items, N) {
+    const c = 94 / N;
+    return svg(`<rect x="2" y="2" width="96" height="96" rx="8" fill="#fff" stroke="#ced4da" stroke-width="2"/>` +
+      items.map(o => `<g transform="translate(${(3 + (o.y % N) * c).toFixed(1)} ${(3 + Math.floor(o.y / N) * c).toFixed(1)}) scale(${(c / 100).toFixed(3)})">${fig({ s: o.s, r: o.r, d: o.d })}</g>`).join(''));
+  }
+  // Bir şekilde küçük bir değişiklik: renk, biçim ya da (ok ise) yön
+  function kucukDegisim(o, L) {
+    const turler = ['r', 's'];
+    if (o.s === 'ok' && L > 1) turler.push('d', 'd');
+    const t = OP.sec(turler);
+    if (t === 'r') return { ...o, r: OP.sec(RENK.filter(x => x !== o.r)) };
+    if (t === 's') { const s = OP.sec(SEKILLER.filter(x => x !== o.s)); return { ...o, s, d: 0 }; }
+    return { ...o, d: (o.d + OP.sec([90, 180, 270])) % 360 };
+  }
+  function degisimAd(eski, yeni) {
+    if (eski.r !== yeni.r) return `${ad(eski)} ${RENK_AD[yeni.r]} olmuş`;
+    if (eski.s !== yeni.s) return `${ad(eski)} yerine ${ad(yeni)} var`;
+    return `${ad(eski)} dönmüş, artık ${YON_AD[yeni.d]} gösteriyor`;
+  }
+
+  U.dikkat = L => {
+    const N = L === 3 ? 4 : 3, k = L === 1 ? 4 : L === 2 ? 6 : 8;
+    const items = sahne(N, k, L > 1);
+    const anah = its => its.map(o => `${o.y}${o.s}${o.r}${o.d}`).sort().join('|');
+    if (Math.random() < 0.5) {
+      // Farkı bul: sağdaki resimde bir şekil değişti; seçenekler resimdeki şekiller
+      const j = OP.rastgele(0, k - 1), yeni = kucukDegisim(items[j], L);
+      if (items.some((o, i) => i !== j && o.s === yeni.s && o.r === yeni.r)) return null; // değişen şekil başka bir şekle benzemesin
+      const sag = items.map((o, i) => (i === j ? yeni : o));
+      const digerleri = OP.karistir(items.filter((_, i) => i !== j)).slice(0, 3);
+      const hepsi = OP.karistir([items[j], ...digerleri]);
+      if (new Set(hepsi.map(o => `${o.s}${o.r}${o.d}`)).size < 4) return null; // aynı görünen iki seçenek olmasın
+      return {
+        soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis bs-buyuk">${tahtaN(items, N)}</div><div class="bs-ok">↔</div><div class="bs-kutu bs-genis bs-buyuk">${tahtaN(sag, N)}</div></div>`,
+        yonerge: 'İki resim arasında bir fark var. Hangi şekil değişti?',
+        secenek: hepsi.map(o => svg(fig({ s: o.s, r: o.r, d: o.d }))), dogru: hepsi.indexOf(items[j]),
+        aciklama: `Soldaki resimde ${ad(items[j])} vardı; sağdakinde ${degisimAd(items[j], yeni)}. Resimleri yan yana tarayıp her şekli eşiyle karşılaştır.`,
+      };
+    }
+    // Aynısını bul: seçeneklerden yalnız biri hedefin tıpatıp aynısı
+    const gorulen = new Set([anah(items)]), yanlis = [], notlar = [];
+    for (let t = 0; t < 30 && yanlis.length < 3; t++) {
+      const j = OP.rastgele(0, k - 1), yeni = kucukDegisim(items[j], L);
+      const w = items.map((o, i) => (i === j ? yeni : o));
+      if (!gorulen.has(anah(w))) { gorulen.add(anah(w)); yanlis.push(w); notlar.push(degisimAd(items[j], yeni)); }
+    }
+    if (yanlis.length < 3) return null;
+    const hepsi = OP.karistir([items, ...yanlis]);
+    return {
+      soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis bs-vurgu bs-buyuk">${tahtaN(items, N)}</div></div>`,
+      yonerge: 'Üstteki resmin tıpatıp aynısı hangisi?',
+      secenek: hepsi.map(w => tahtaN(w, N)), dogru: hepsi.indexOf(items),
+      aciklama: `Doğru resimde her şekil aynı yerde, aynı renkte ve aynı biçimde. Ötekilerde birer küçük fark var: birinde ${notlar[0]}, birinde ${notlar[1]}, birinde de ${notlar[2]}.`,
+    };
   };
 
   function uret(tip, L) {

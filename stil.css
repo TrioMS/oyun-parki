@@ -534,3 +534,5 @@ button { font-family: inherit; border: 0; cursor: pointer; color: inherit; backg
 }
 .bs-sepet::before { content: ''; position: absolute; left: 20%; right: 20%; top: -34px; height: 40px; border: 4px solid #c47f3a; border-bottom: 0; border-radius: 40px 40px 0 0; }
 .bs-em-buyuk { font-size: 56px; text-anchor: middle; dominant-baseline: central; }
+.bs-soru > .bs-dizi:has(.bs-buyuk) { height: 100%; flex-wrap: nowrap; }
+.bs-genis.bs-buyuk { height: min(380px, 100%); min-height: 120px; }
