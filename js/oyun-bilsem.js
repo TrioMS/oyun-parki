@@ -32,6 +32,8 @@
     ustuste: { ad: 'Üst Üste', em: '🪟', yonerge: 'İki şeffaf kartı üst üste koyarsak nasıl görünür?' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
+  // Prova uzunluğu oyun türü sayısına bağlı: kısa = her tür bir kez, uzun = her tür iki kez
+  const TUR_K = Object.keys(TIPLER).length, TUR_U = 2 * TUR_K;
   const yonerge = s => s.yonerge || TIPLER[s.tip].yonerge; // bazı turlar kendi yönergesini getirir
 
   // Yanlış cevapta doğrunun mantığını anlatmak için adlar
@@ -1255,8 +1257,8 @@
     st.el.innerHTML = `<div class="secim">
       <h2>🦉 Bilge Baykuş'la Prova</h2>
       <div class="segment">
-        <button data-adet="20" class="${st.adet === 20 ? 'secili' : ''}">Kısa · 20 tur</button>
-        <button data-adet="40" class="${st.adet === 40 ? 'secili' : ''}">Uzun · 40 tur</button>
+        <button data-adet="${TUR_K}" class="${st.adet === TUR_K ? 'secili' : ''}">Kısa · ${TUR_K} tur</button>
+        <button data-adet="${TUR_U}" class="${st.adet === TUR_U ? 'secili' : ''}">Uzun · ${TUR_U} tur</button>
       </div>
       <button class="buyuk-btn bas" id="bs-basla">Oyna ▶</button>
       ${g.length ? `<div class="bs-gecmis"><b>Son provalar</b>${g.map(x =>
@@ -1289,7 +1291,7 @@
 
   function tanisma() {
     rehber(`Merhaba ${OP.isim}!`,
-      `Ben Bilge Baykuş. Seninle şekillerle, renklerle ve küplerle dolu bir zeka oyunu oynayacağız.<br>
+      `Ben Bilge Baykuş. Seninle şekillerle, renklerle, sayılarla, saatlerle ve küplerle dolu bir zeka oyunu oynayacağız.<br>
       Her turda sana ne yapacağını ben söyleyeceğim. Önce beni dikkatle dinle, sonra aşağıdaki dört resimden doğru olana dokun.<br>
       Sözümü kaçırırsan hoparlöre dokun, tekrar söylerim. Hadi önce üç deneme turu yapalım!`,
       'Deneme turlarına başla ▶', ornekler);
@@ -1297,7 +1299,8 @@
 
   // Başta deneme turları: yanlışta doğrusu ve mantığı gösterilir
   function ornekler() {
-    const tipler = ['oruntu', 'farkli', 'matris'];
+    // Deneme turları: kolay türlerden her seferinde farklı üçü
+    const tipler = OP.karistir(['oruntu', 'farkli', 'matris', 'sayimat', 'yuruyen', 'ustuste', 'saat', 'sinif']).slice(0, 3);
     let i = 0;
     const sonraki = () => {
       if (i >= tipler.length) return hazirMi();
@@ -1447,7 +1450,7 @@
     st = {
       el, zamanlar: [],
       seviye: Math.min(3, Math.max(1, parseInt(localStorage.getItem('op_bilsem_seviye'), 10) || 1)),
-      adet: localStorage.getItem('op_bilsem_adet') === '40' ? 40 : 20,
+      adet: +localStorage.getItem('op_bilsem_adet') > TUR_K ? TUR_U : TUR_K,
     };
     if (mod === 'prova') provaMenu(); else alistirmaMenu();
     return durdur;
