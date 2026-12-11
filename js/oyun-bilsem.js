@@ -1215,6 +1215,7 @@
       st.puan = 0;
       alistirmaSoru();
     });
+    uzunBas(st.el.querySelector('h2'), () => veliRaporu(alistirmaMenu));
   }
 
   function alistirmaSoru() {
@@ -1226,11 +1227,13 @@
     const ilerleme = `<div class="ilerleme">${Array.from({ length: TOPLAM }, (_, i) => `<i class="${i < st.no ? 'tamam' : i === st.no ? 'simdi' : ''}"></i>`).join('')}</div>`;
     ezberGoster(s, ilerleme, () => {
       st.el.innerHTML = soruEkrani(s, ilerleme);
+      const bas = Date.now();
       const oku = () => Ses.soyle(yonerge(s));
       st.el.querySelector('.oku').onclick = oku;
       oku();
       st.el.querySelectorAll('.bs-secenek').forEach(b => b.onclick = () => {
         st.no++;
+        kayitEkle('a', s, st.seviye, +b.dataset.i === s.dogru ? 1 : 0, bas);
         if (+b.dataset.i === s.dogru) {
           b.classList.add('dogru');
           Ses.dogru();
@@ -1271,6 +1274,7 @@
       st.el.querySelectorAll('[data-adet]').forEach(x => x.classList.toggle('secili', x === b));
     });
     st.el.querySelector('#bs-basla').onclick = () => { Ses.tik(); tanisma(); };
+    uzunBas(st.el.querySelector('h2'), () => veliRaporu(provaMenu));
   }
 
   // Sesli rehber ekranı: baykuş konuşur, konuşma bitince düğme belirir (dokununca hemen de geçilebilir)
@@ -1358,6 +1362,7 @@
 
   function sinavSoruGoster(s, buTur, rozet) {
     st.el.innerHTML = soruEkrani(s, rozet);
+    const bas = Date.now(), seviyeL = st.sorular[buTur].L;
 
     let kalan = SINAV_SURE, bitti = false, sureBasladi = false;
     const sureEl = st.el.querySelector('.bs-sure');
@@ -1366,6 +1371,7 @@
       bitti = true;
       clearInterval(st.sayac);
       st.cevaplar.push({ tip: s.tip, s, secilen, sonuc: secilen === null ? 'bos' : secilen === s.dogru ? 'dogru' : 'yanlis' });
+      kayitEkle('p', s, seviyeL, secilen === null ? 2 : secilen === s.dogru ? 1 : 0, bas);
       st.no++;
       bekle(sinavSoru, secilen === null ? 300 : 450);
     };
@@ -1444,6 +1450,99 @@
     st.el.innerHTML = soruEkrani(c.s.ezber ? { ...c.s, soru: c.s.ezber } : c.s, `<span class="rozet">Bir daha bakalım ${j + 1} / ${hatalar.length}</span>`);
     st.el.querySelector('.oku').onclick = () => Ses.soyle(yonerge(c.s));
     aciklamaGoster(c.s, c.secilen, () => inceleme(j + 1), c.secilen === null ? 'Bu turda zaman bitti. ' : '');
+  }
+
+  // ---- Veli raporu: her cevaplanan tur cihazda kaydedilir (internete gitmez) ----
+  // Kayıt: { t: zaman, m: 'p' prova | 'a' zeka oyunları, tip, L, r: 1 doğru | 0 yanlış | 2 süre bitti, sn }
+  const KAYIT = 'op_bilsem_kayit';
+  function kayitlar() { try { return JSON.parse(localStorage.getItem(KAYIT) || '[]'); } catch (e) { return []; } }
+  function kayitEkle(m, s, L, r, bas) {
+    try {
+      const k = kayitlar();
+      k.push({ t: Date.now(), m, tip: s.tip, L, r, sn: Math.max(0, Math.round((Date.now() - bas) / 1000)) });
+      localStorage.setItem(KAYIT, JSON.stringify(k.slice(-4000)));
+    } catch (e) { /* depo doluysa oyun bozulmasın */ }
+  }
+
+  // Çocuğun rastlamaması için gizli giriş: başlığa 1,5 sn basılı tut
+  function uzunBas(el, f) {
+    if (!el) return;
+    let z;
+    const iptal = () => clearTimeout(z);
+    el.addEventListener('pointerdown', () => { iptal(); z = setTimeout(f, 1500); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => el.addEventListener(e, iptal));
+  }
+
+  const yuzde = (d, n) => (n ? Math.round(100 * d / n) : 0);
+  const gunAd = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+  function ozet(liste) {
+    const n = liste.length, d = liste.filter(x => x.r === 1).length, b = liste.filter(x => x.r === 2).length;
+    const sn = n ? Math.round(liste.reduce((a, x) => a + x.sn, 0) / n) : 0;
+    return { n, d, y: n - d - b, b, sn, p: yuzde(d, n) };
+  }
+
+  function veliRaporu(geri, filtre = { m: '', gun: 0 }) {
+    durdur();
+    const tum = kayitlar();
+    const sinir = filtre.gun ? Date.now() - filtre.gun * 86400000 : 0;
+    const L = tum.filter(x => (!filtre.m || x.m === filtre.m) && x.t >= sinir && TIPLER[x.tip]);
+    const g = ozet(L);
+    // Alanlar: en zayıftan en güçlüye
+    const alan = Object.keys(TIPLER).map(k => ({ k, ...ozet(L.filter(x => x.tip === k)) })).filter(a => a.n);
+    alan.sort((a, b) => a.p - b.p || b.n - a.n);
+    const hic = Object.keys(TIPLER).filter(k => !alan.some(a => a.k === k));
+    const seviye = [1, 2, 3].map(l => ({ l, ...ozet(L.filter(x => x.L === l)) }));
+    // Günlere göre (son 10 oynanan gün)
+    const gunler = {};
+    L.forEach(x => { const a = new Date(x.t).toDateString(); (gunler[a] = gunler[a] || []).push(x); });
+    const gunListe = Object.values(gunler).map(v => ({ t: v[0].t, ...ozet(v) })).sort((a, b) => b.t - a.t).slice(0, 10);
+    const etiket = p => (p >= 80 ? '<em class="bs-v-iyi">güçlü</em>' : p < 50 ? '<em class="bs-v-zayif">zorlanıyor</em>' : '');
+    const segBtn = (ad, val, sec, ozellik) => `<button data-${ozellik}="${val}" class="${sec ? 'secili' : ''}">${ad}</button>`;
+    const eski = gecmis().slice(-10).reverse();
+
+    st.el.innerHTML = `<div class="secim bs-veli">
+      <h2>📊 Veli Raporu</h2>
+      <div class="segment">${segBtn('Hepsi', '', !filtre.m, 'm')}${segBtn('Prova', 'p', filtre.m === 'p', 'm')}${segBtn('Zeka Oyunları', 'a', filtre.m === 'a', 'm')}</div>
+      <div class="segment">${segBtn('Tüm zamanlar', 0, !filtre.gun, 'gun')}${segBtn('Son 7 gün', 7, filtre.gun === 7, 'gun')}${segBtn('Son 30 gün', 30, filtre.gun === 30, 'gun')}</div>
+      ${g.n ? `
+      <div class="bs-v-kartlar">
+        <div><b>${g.n}</b>tur</div><div><b>${g.d}</b>doğru</div><div><b>${g.y}</b>yanlış</div>
+        ${g.b ? `<div><b>${g.b}</b>süre bitti</div>` : ''}<div><b>%${g.p}</b>başarı</div><div><b>${g.sn} sn</b>tur başına</div>
+      </div>
+      <h3>Alanlar (en zayıftan güçlüye)</h3>
+      <div class="bs-sonuc">${alan.map(a => `<div class="bs-satir">
+        <span>${TIPLER[a.k].em} ${TIPLER[a.k].ad} ${etiket(a.p)}</span><span class="bs-cubuk"><i style="width:${a.p}%"></i></span>
+        <b>${a.d}/${a.n}</b><small>${a.y} yanlış${a.b ? ` · ${a.b} süre` : ''} · ${a.sn} sn</small></div>`).join('')}</div>
+      ${hic.length ? `<p class="bs-bilgi">Henüz oynanmayan: ${hic.map(k => TIPLER[k].ad).join(', ')}</p>` : ''}
+      <h3>Zorluk seviyesine göre</h3>
+      <div class="bs-v-kartlar">${seviye.map(s => `<div><b>${s.n ? '%' + s.p : '—'}</b>${['Kolay', 'Orta', 'Zor'][s.l - 1]}${s.n ? ` · ${s.n} tur` : ''}</div>`).join('')}</div>
+      <h3>Günlere göre</h3>
+      <div class="bs-sonuc">${gunListe.map(x => `<div class="bs-satir"><span>${gunAd(x.t)}</span><span class="bs-cubuk"><i style="width:${x.p}%"></i></span><b>%${x.p}</b><small>${x.n} tur</small></div>`).join('')}</div>`
+      : '<p class="bs-bilgi">Bu seçimde henüz kayıt yok. Kayıt, rapor eklendikten sonra oynanan turlarla birikir.</p>'}
+      ${eski.length && filtre.m !== 'a' ? `<h3>Prova geçmişi</h3><div class="bs-gecmis">${eski.map(x =>
+        `<div>${x.tarih} — <b>${x.dogru}/${x.toplam}</b>${x.zayif ? ` · Zorlandığı: ${x.zayif}` : ''}</div>`).join('')}</div>` : ''}
+      <div class="bs-butonlar">
+        ${g.n ? '<button class="buyuk-btn bas bs-ikincil" id="bs-paylas">Raporu paylaş 📤</button>' : ''}
+        <button class="buyuk-btn bas" id="bs-kapat">Kapat</button>
+      </div>
+    </div>`;
+
+    st.el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => veliRaporu(geri, { ...filtre, m: b.dataset.m }));
+    st.el.querySelectorAll('[data-gun]').forEach(b => b.onclick = () => veliRaporu(geri, { ...filtre, gun: +b.dataset.gun }));
+    st.el.querySelector('#bs-kapat').onclick = geri;
+    const paylas = st.el.querySelector('#bs-paylas');
+    if (paylas) paylas.onclick = () => {
+      const kapsam = [filtre.m === 'p' ? 'Prova' : filtre.m === 'a' ? 'Zeka Oyunları' : 'Prova + Zeka Oyunları',
+        filtre.gun ? `son ${filtre.gun} gün` : 'tüm zamanlar'].join(', ');
+      const metin = [`🦉 ${OP.isim} - Bilge Baykuş raporu (${kapsam}), ${gunAd(Date.now())}`,
+        `${g.n} tur: ${g.d} doğru, ${g.y} yanlış${g.b ? `, ${g.b} süre bitti` : ''} → %${g.p} başarı, tur başına ${g.sn} sn`,
+        '', 'Alanlar (zayıftan güçlüye):',
+        ...alan.map(a => `${TIPLER[a.k].em} ${TIPLER[a.k].ad}: ${a.d}/${a.n} (%${a.p})${a.p < 50 ? ' ⚠️' : ''}`),
+        '', `Seviye: ${seviye.filter(s => s.n).map(s => `${['Kolay', 'Orta', 'Zor'][s.l - 1]} %${s.p}`).join(', ')}`,
+        ...(hic.length ? [`Henüz oynanmayan: ${hic.map(k => TIPLER[k].ad).join(', ')}`] : [])].join('\n');
+      if (navigator.share) navigator.share({ text: metin }).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(metin).then(() => { paylas.textContent = 'Kopyalandı ✓'; }, () => {});
+    };
   }
 
   function baslat(el, mod) {
