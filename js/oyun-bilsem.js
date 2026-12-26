@@ -1197,6 +1197,7 @@
     const sev = st.seviye;
     st.el.innerHTML = `<div class="secim">
       <h2>Hangi oyunu oynayalım?</h2>
+      ${VELI_BTN}
       <div class="segment">${['Kolay', 'Orta', 'Zor'].map((a, i) =>
         `<button data-l="${i + 1}" class="${sev === i + 1 ? 'secili' : ''}">${a}</button>`).join('')}</div>
       <div class="bs-tipler">${Object.entries(TIPLER).map(([k, t]) =>
@@ -1215,7 +1216,7 @@
       st.puan = 0;
       alistirmaSoru();
     });
-    uzunBas(st.el.querySelector('h2'), () => veliRaporu(alistirmaMenu));
+    veliBagla(alistirmaMenu);
   }
 
   function alistirmaSoru() {
@@ -1259,6 +1260,7 @@
     const g = gecmis().slice(-5).reverse();
     st.el.innerHTML = `<div class="secim">
       <h2>🦉 Bilge Baykuş'la Prova</h2>
+      ${VELI_BTN}
       <div class="segment">
         <button data-adet="${TUR_K}" class="${st.adet === TUR_K ? 'secili' : ''}">Kısa · ${TUR_K} tur</button>
         <button data-adet="${TUR_U}" class="${st.adet === TUR_U ? 'secili' : ''}">Uzun · ${TUR_U} tur</button>
@@ -1274,7 +1276,7 @@
       st.el.querySelectorAll('[data-adet]').forEach(x => x.classList.toggle('secili', x === b));
     });
     st.el.querySelector('#bs-basla').onclick = () => { Ses.tik(); tanisma(); };
-    uzunBas(st.el.querySelector('h2'), () => veliRaporu(provaMenu));
+    veliBagla(provaMenu);
   }
 
   // Sesli rehber ekranı: baykuş konuşur, konuşma bitince düğme belirir (dokununca hemen de geçilebilir)
@@ -1464,13 +1466,26 @@
     } catch (e) { /* depo doluysa oyun bozulmasın */ }
   }
 
-  // Çocuğun rastlamaması için gizli giriş: başlığa 1,5 sn basılı tut
-  function uzunBas(el, f) {
-    if (!el) return;
-    let z;
-    const iptal = () => clearTimeout(z);
-    el.addEventListener('pointerdown', () => { iptal(); z = setTimeout(f, 1500); });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => el.addEventListener(e, iptal));
+  // Veli düğmesi: normal dokunuşla açılır; çocuk açmasın diye önce bir çarpma işlemi sorar
+  const VELI_BTN = '<button class="bs-veli-btn bas">📊 Veli</button>';
+  function veliBagla(geri) {
+    st.el.querySelector('.bs-veli-btn').onclick = () => { Ses.tik(); veliKapisi(geri); };
+  }
+  function veliKapisi(geri) {
+    durdur();
+    const a = OP.rastgele(6, 9), b = OP.rastgele(6, 9), c = a * b;
+    const sec = OP.karistir([c, c + a, c - b, c + 10]);
+    st.el.innerHTML = `<div class="secim">
+      <h2>Büyükler için 🔒</h2>
+      <p class="bs-bilgi bs-kapi-islem">${a} × ${b} = ?</p>
+      <div class="bs-butonlar">${sec.map(x => `<button class="buyuk-btn bas" data-c="${x}">${x}</button>`).join('')}</div>
+      <button class="buyuk-btn bas bs-ikincil" id="bs-vazgec">Geri</button>
+    </div>`;
+    st.el.querySelectorAll('[data-c]').forEach(x => x.onclick = () => {
+      Ses.tik();
+      if (+x.dataset.c === c) veliRaporu(geri); else geri();
+    });
+    st.el.querySelector('#bs-vazgec').onclick = () => { Ses.tik(); geri(); };
   }
 
   const yuzde = (d, n) => (n ? Math.round(100 * d / n) : 0);

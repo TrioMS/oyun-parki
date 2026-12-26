@@ -537,7 +537,7 @@ button { font-family: inherit; border: 0; cursor: pointer; color: inherit; backg
 .bs-soru > .bs-dizi:has(.bs-buyuk) { height: 100%; flex-wrap: nowrap; }
 .bs-genis.bs-buyuk { height: min(380px, 100%); min-height: 120px; }
 .bs-saat-sayi { font-size: 13px; font-weight: 900; text-anchor: middle; dominant-baseline: central; fill: #2d3436; font-family: var(--font); }
-/* Veli raporu (gizli: başlığa basılı tut) */
+/* Veli raporu (Veli düğmesi + çarpma kapısı) */
 .secim h2 { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .bs-veli { justify-content: flex-start; gap: 14px; padding: 12px 0 24px; }
 .bs-veli h3 { margin: 8px 0 0; color: #fff; font-size: 22px; width: min(720px, 100%); }
@@ -552,3 +552,10 @@ button { font-family: inherit; border: 0; cursor: pointer; color: inherit; backg
 .bs-v-kartlar b { display: block; font-size: 26px; color: #2d3436; }
 .bs-veli .bs-gecmis { width: min(720px, 100%); box-sizing: border-box; }
 .bs-veli .segment { flex-shrink: 0; }
+/* Uzun menüde başlık ve Veli düğmesi yukarıda kesilmesin; sığmayınca kaydırılsın */
+.secim { justify-content: safe center; }
+.secim.bs-veli { justify-content: flex-start; }
+.secim > * { flex-shrink: 0; }
+.bs-veli-btn { position: absolute; top: 4px; right: 40px; z-index: 2; background: rgba(255, 255, 255, .9); color: #2d3436; border-radius: 999px; padding: 12px 18px; font-size: 17px; font-weight: 800; box-shadow: 0 3px 0 rgba(0, 0, 0, .12); }
+.bs-kapi-islem { font-size: 44px; font-weight: 900; margin: 0; }
+@media (max-width: 800px) { .bs-veli-btn { position: static; } }
