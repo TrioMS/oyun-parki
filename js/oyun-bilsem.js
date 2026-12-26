@@ -33,6 +33,8 @@
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
   // Prova uzunluğu oyun türü sayısına bağlı: kısa = her tür bir kez, uzun = her tür iki kez
+  // Seviye seçilmez: tek 1. sınıf düzeyi. İlk yarı kolay (1), ikinci yarı orta (2); zor (3) 1. sınıfta kullanılmaz
+  const zorluk = (n, toplam) => (n < toplam / 2 ? 1 : 2);
   const TUR_K = Object.keys(TIPLER).length, TUR_U = 2 * TUR_K;
   const yonerge = s => s.yonerge || TIPLER[s.tip].yonerge; // bazı turlar kendi yönergesini getirir
 
@@ -1194,21 +1196,12 @@
   // ---- Alıştırma: tip seç, 8 soru, anında geri bildirim ----
   function alistirmaMenu() {
     durdur();
-    const sev = st.seviye;
     st.el.innerHTML = `<div class="secim">
       <h2>Hangi oyunu oynayalım?</h2>
       ${VELI_BTN}
-      <div class="segment">${['Kolay', 'Orta', 'Zor'].map((a, i) =>
-        `<button data-l="${i + 1}" class="${sev === i + 1 ? 'secili' : ''}">${a}</button>`).join('')}</div>
       <div class="bs-tipler">${Object.entries(TIPLER).map(([k, t]) =>
         `<button class="bs-tip bas" data-tip="${k}"><span>${t.em}</span>${t.ad}</button>`).join('')}</div>
     </div>`;
-    st.el.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
-      Ses.tik();
-      st.seviye = +b.dataset.l;
-      localStorage.setItem('op_bilsem_seviye', st.seviye);
-      st.el.querySelectorAll('[data-l]').forEach(x => x.classList.toggle('secili', x === b));
-    });
     st.el.querySelectorAll('[data-tip]').forEach(b => b.onclick = () => {
       Ses.tik();
       st.tip = b.dataset.tip;
@@ -1224,7 +1217,7 @@
     if (st.no >= TOPLAM) {
       return OP.kutla(st.puan === TOPLAM ? 'Hepsini bildin! 🧠' : `${TOPLAM} turdan ${st.puan} tanesini bildin!`, Math.max(1, st.puan), alistirmaMenu);
     }
-    const s = uret(st.tip, st.seviye);
+    const s = uret(st.tip, zorluk(st.no, TOPLAM));
     const ilerleme = `<div class="ilerleme">${Array.from({ length: TOPLAM }, (_, i) => `<i class="${i < st.no ? 'tamam' : i === st.no ? 'simdi' : ''}"></i>`).join('')}</div>`;
     ezberGoster(s, ilerleme, () => {
       st.el.innerHTML = soruEkrani(s, ilerleme);
@@ -1234,7 +1227,7 @@
       oku();
       st.el.querySelectorAll('.bs-secenek').forEach(b => b.onclick = () => {
         st.no++;
-        kayitEkle('a', s, st.seviye, +b.dataset.i === s.dogru ? 1 : 0, bas);
+        kayitEkle('a', s, s.L, +b.dataset.i === s.dogru ? 1 : 0, bas);
         if (+b.dataset.i === s.dogru) {
           b.classList.add('dogru');
           Ses.dogru();
@@ -1346,7 +1339,7 @@
     // Her tipten dengeli dağılım; zorluk ilerledikçe artar
     const sira = [];
     while (sira.length < st.adet) sira.push(...OP.karistir(tipler.slice()));
-    st.sorular = sira.slice(0, st.adet).map((tip, n) => ({ tip, L: n < st.adet / 3 ? 1 : n < 2 * st.adet / 3 ? 2 : 3 }));
+    st.sorular = sira.slice(0, st.adet).map((tip, n) => ({ tip, L: zorluk(n, st.adet) }));
     st.no = 0;
     st.cevaplar = [];
     st.basla = Date.now();
@@ -1506,7 +1499,6 @@
     const alan = Object.keys(TIPLER).map(k => ({ k, ...ozet(L.filter(x => x.tip === k)) })).filter(a => a.n);
     alan.sort((a, b) => a.p - b.p || b.n - a.n);
     const hic = Object.keys(TIPLER).filter(k => !alan.some(a => a.k === k));
-    const seviye = [1, 2, 3].map(l => ({ l, ...ozet(L.filter(x => x.L === l)) }));
     // Günlere göre (son 10 oynanan gün)
     const gunler = {};
     L.forEach(x => { const a = new Date(x.t).toDateString(); (gunler[a] = gunler[a] || []).push(x); });
@@ -1529,8 +1521,6 @@
         <span>${TIPLER[a.k].em} ${TIPLER[a.k].ad} ${etiket(a.p)}</span><span class="bs-cubuk"><i style="width:${a.p}%"></i></span>
         <b>${a.d}/${a.n}</b><small>${a.y} yanlış${a.b ? ` · ${a.b} süre` : ''} · ${a.sn} sn</small></div>`).join('')}</div>
       ${hic.length ? `<p class="bs-bilgi">Henüz oynanmayan: ${hic.map(k => TIPLER[k].ad).join(', ')}</p>` : ''}
-      <h3>Zorluk seviyesine göre</h3>
-      <div class="bs-v-kartlar">${seviye.map(s => `<div><b>${s.n ? '%' + s.p : '—'}</b>${['Kolay', 'Orta', 'Zor'][s.l - 1]}${s.n ? ` · ${s.n} tur` : ''}</div>`).join('')}</div>
       <h3>Günlere göre</h3>
       <div class="bs-sonuc">${gunListe.map(x => `<div class="bs-satir"><span>${gunAd(x.t)}</span><span class="bs-cubuk"><i style="width:${x.p}%"></i></span><b>%${x.p}</b><small>${x.n} tur</small></div>`).join('')}</div>`
       : '<p class="bs-bilgi">Bu seçimde henüz kayıt yok. Kayıt, rapor eklendikten sonra oynanan turlarla birikir.</p>'}
@@ -1553,7 +1543,6 @@
         `${g.n} tur: ${g.d} doğru, ${g.y} yanlış${g.b ? `, ${g.b} süre bitti` : ''} → %${g.p} başarı, tur başına ${g.sn} sn`,
         '', 'Alanlar (zayıftan güçlüye):',
         ...alan.map(a => `${TIPLER[a.k].em} ${TIPLER[a.k].ad}: ${a.d}/${a.n} (%${a.p})${a.p < 50 ? ' ⚠️' : ''}`),
-        '', `Seviye: ${seviye.filter(s => s.n).map(s => `${['Kolay', 'Orta', 'Zor'][s.l - 1]} %${s.p}`).join(', ')}`,
         ...(hic.length ? [`Henüz oynanmayan: ${hic.map(k => TIPLER[k].ad).join(', ')}`] : [])].join('\n');
       if (navigator.share) navigator.share({ text: metin }).catch(() => {});
       else if (navigator.clipboard) navigator.clipboard.writeText(metin).then(() => { paylas.textContent = 'Kopyalandı ✓'; }, () => {});
@@ -1563,7 +1552,6 @@
   function baslat(el, mod) {
     st = {
       el, zamanlar: [],
-      seviye: Math.min(3, Math.max(1, parseInt(localStorage.getItem('op_bilsem_seviye'), 10) || 1)),
       adet: +localStorage.getItem('op_bilsem_adet') > TUR_K ? TUR_U : TUR_K,
     };
     if (mod === 'prova') provaMenu(); else alistirmaMenu();
