@@ -32,10 +32,13 @@
     ustuste: { ad: 'Üst Üste', em: '🪟', yonerge: 'İki şeffaf kartı üst üste koyarsak nasıl görünür?' },
   };
   const SINAV_SURE = 45; // saniye; resmî süre açıklanmıyor
-  // Prova uzunluğu oyun türü sayısına bağlı: kısa = her tür bir kez, uzun = her tür iki kez
+  // Prova uzunluğu oyun türü sayısına bağlı: kısa = her tür bir kez, uzun = 49 tur (her tür en az iki kez)
   // Seviye seçilmez: tek 1. sınıf düzeyi. İlk yarı kolay (1), ikinci yarı orta (2); zor (3) 1. sınıfta kullanılmaz
   const zorluk = (n, toplam) => (n < toplam / 2 ? 1 : 2);
-  const TUR_K = Object.keys(TIPLER).length, TUR_U = 2 * TUR_K;
+  const TUR_K = Object.keys(TIPLER).length, TUR_U = 49;
+  const YS = 4; // yanlış seçenek sayısı: her turda 1 doğru + 4 yanlış = 5 seçenek
+  // Sayı seçenekleri: cevabın çevresinden rastgele (cevap hep ortadaki sayı olmasın)
+  const yakinSayilar = (c, enAz, enCok) => OP.karistir([-3, -2, -1, 1, 2, 3].map(x => c + x).filter(n => n >= enAz && n <= enCok)).slice(0, YS);
   const yonerge = s => s.yonerge || TIPLER[s.tip].yonerge; // bazı turlar kendi yönergesini getirir
 
   // Yanlış cevapta doğrunun mantığını anlatmak için adlar
@@ -100,7 +103,7 @@
   const OK = '<div class="bs-ok">➜</div>';
 
   // Doğru + aday listesinden (sırayla öncelikli gruplar) birbirinden farklı n seçenek
-  function secenekKur(dogru, gruplar, n = 4) {
+  function secenekKur(dogru, gruplar, n = YS + 1) {
     const gorulen = new Set([anahtar(dogru)]), yanlis = [];
     for (const g of gruplar) {
       for (const a of OP.karistir(g.slice())) {
@@ -318,18 +321,18 @@
     let ayni, farkli, aciklama;
     if (L === 1) {
       const f = { s: OP.sec(SEKILLER), r: OP.sec(RENK) };
-      ayni = [f, f, f];
+      ayni = [f, f, f, f];
       farkli = OP.sec(varyant(f).filter(v => anahtar(v) !== anahtar(f)));
-      aciklama = `Üç tanesi aynı: ${ad(f)}. Farklı olan ${farkli.s !== f.s ? `bir ${SEKIL_AD[farkli.s]}; şekli değişik` : `${RENK_AD[farkli.r]}; rengi değişik`}.`;
+      aciklama = `Dört tanesi aynı: ${ad(f)}. Farklı olan ${farkli.s !== f.s ? `bir ${SEKIL_AD[farkli.s]}; şekli değişik` : `${RENK_AD[farkli.r]}; rengi değişik`}.`;
     } else {
       aciklama = L === 2
-        ? 'Üç şekil tıpatıp aynı. Farklı olan, aynadaki görüntüsü gibi sağ-sol ters çevrilmiş. Beyaz noktanın yerine bak.'
-        : 'Üç şekil aynı şeklin döndürülmüş hâli; çevirince üst üste gelirler. Farklı olan ters çevrilmiş; nasıl döndürsen de uymaz.';
+        ? 'Dört şekil tıpatıp aynı. Farklı olan, aynadaki görüntüsü gibi sağ-sol ters çevrilmiş. Beyaz noktanın yerine bak.'
+        : 'Dört şekil aynı şeklin döndürülmüş hâli; çevirince üst üste gelirler. Farklı olan ters çevrilmiş; nasıl döndürsen de uymaz.';
       const p = pUret(3, L === 2 ? 4 : 5, true);
       if (!p) return null;
       const donler = [p, pDon(p), pDon(pDon(p)), pDon(pDon(pDon(p)))];
       // Orta: aynı duruşta üç kopya; zor: farklı dönmüş üç kopya. Farklı olan hep aynası.
-      ayni = L === 2 ? [p, p, p] : OP.karistir(donler.slice()).slice(0, 3);
+      ayni = L === 2 ? [p, p, p, p] : OP.karistir(donler.slice());
       farkli = L === 2 ? pAyna(p) : OP.sec(donler.map(pAyna));
       ayni = ayni.map(q => ({ p: q }));
       farkli = { p: farkli };
@@ -358,7 +361,7 @@
     const siluet = q => ({ p: q, siluet: true });
     const dogru = siluet(p);
     // Kolayda başka şekillerin gölgeleri, zorlaştıkça aynı şeklin ters/dönmüş gölgeleri
-    const baska = [1, 2, 3].map(() => pUret(p.N, p.h.length, false)).filter(Boolean).map(siluet);
+    const baska = [1, 2, 3, 4, 5].map(() => pUret(p.N, p.h.length, false)).filter(Boolean).map(siluet);
     const ters = [pAyna(p), pDon(p), pDikey(p), pDon(pDon(p))].map(siluet);
     const sec = secenekKur(dogru, L === 1 ? [baska, ters] : L === 2 ? [[ters[0]], baska, ters] : [ters, baska]);
     if (!sec) return null;
@@ -376,7 +379,7 @@
       top = H.flat().reduce((a, b) => a + b, 0);
     } while (top < (L === 1 ? 2 : 4) || top > (L === 1 ? 4 : L === 2 ? 8 : 12) || (L > 1 && Math.max(...H.flat()) < 2));
     const k = kupSvg(H);
-    const sayilar = OP.karistir([top + 1, top - 1, top + 2, top - 2].filter(n => n > 0)).slice(0, 3);
+    const sayilar = yakinSayilar(top, 1, 99);
     const hepsi = OP.karistir([top, ...sayilar]);
     return {
       soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis">${svg(k.ic, k.vb)}</div></div>`,
@@ -423,9 +426,9 @@
       [dogru[0], dogru[3], dogru[3], dogru[0]]];
     const gorulen = new Set([pAnah(dogru)]), yanlis = [];
     for (const a of OP.karistir(adaylar)) {
-      if (yanlis.length < 3 && !gorulen.has(pAnah(a))) { gorulen.add(pAnah(a)); yanlis.push(a); }
+      if (yanlis.length < YS && !gorulen.has(pAnah(a))) { gorulen.add(pAnah(a)); yanlis.push(a); }
     }
-    if (yanlis.length < 3) return null;
+    if (yanlis.length < YS) return null;
     const hepsi = OP.karistir([dogru, ...yanlis]);
     const kuralAd = {
       yatay: 'Her satır tek renk ve satırlar sırayla değişiyor.',
@@ -462,8 +465,8 @@
       const s = d.join('');
       if (s !== kod) adaylar.add(s);
     }
-    const yanlis = OP.karistir([...adaylar]).slice(0, 3);
-    if (yanlis.length < 3) return null;
+    const yanlis = OP.karistir([...adaylar]).slice(0, YS);
+    if (yanlis.length < YS) return null;
     const hepsi = OP.karistir([kod, ...yanlis]);
     return {
       soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis">${svg(anah + ayrac + altSira, vb)}</div></div>`,
@@ -499,7 +502,7 @@
       `<ellipse cx="50" cy="80" rx="30" ry="5" fill="#868e96"/><ellipse cx="150" cy="80" rx="30" ry="5" fill="#868e96"/>` +
       yaz(sol, 50, 70) + (sag === '?' ? `<text x="150" y="70" class="bs-soru-isaret">?</text>` : yaz(sag, 150, 70)), '0 0 200 96');
     const grup = n => svg(yaz(Array(n).fill(cevapEm), 50, 50 + (Math.ceil(n / 4) - 1) * 8).replace(/class="bs-em"/g, 'class="bs-em buyuk"'));
-    const sayilar = OP.karistir([cevap - 1, cevap + 1, cevap - 2, cevap + 2].filter(n => n > 0)).slice(0, 3);
+    const sayilar = yakinSayilar(cevap, 1, 12);
     const hepsi = OP.karistir([cevap, ...sayilar]);
     return {
       soru: `<div class="bs-dizi">${teraziler.map(([s, g]) => `<div class="bs-kutu bs-genis">${terazi(s, g)}</div>`).join('')}<div class="bs-kutu bs-genis bs-vurgu">${terazi(soruSol, '?')}</div></div>`,
@@ -525,9 +528,9 @@
       }
       const gorulen = new Set([anah(dolu)]), yanlis = [];
       for (const a of [...OP.karistir(adaylar.slice(0, 3)), ...OP.karistir(adaylar.slice(3))]) {
-        if (yanlis.length < 3 && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
+        if (yanlis.length < YS && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
       }
-      if (yanlis.length < 3) continue;
+      if (yanlis.length < YS) continue;
       const k = kupSvg(H), hepsi = OP.karistir([dolu, ...yanlis]);
       return {
         soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis bs-goz">${svg(k.ic, k.vb)}<span>👁️</span></div></div>`,
@@ -614,12 +617,12 @@
     const gorulen = new Set([vAnahtar(dogruV)]), yanlis = [];
     // Önce ayna (en öğretici yanlış), sonra diğerleri
     for (const w of [adaylar[0], ...OP.karistir(adaylar.slice(1))]) {
-      if (yanlis.length >= 3) break;
+      if (yanlis.length >= YS) break;
       if (vDonler(w).some(d => donAnah.has(vAnahtar(d)))) continue; // aslında doğru olanın döndürülmüşü
       const g = rastgeleDon(w), k = vAnahtar(g);
       if (!gorulen.has(k)) { gorulen.add(k); yanlis.push(g); }
     }
-    if (yanlis.length < 3) return null;
+    if (yanlis.length < YS) return null;
     const hepsi = OP.karistir([dogruV, ...yanlis]);
     const ilk = v.find(c => c.k === 0);
     return {
@@ -691,9 +694,9 @@
     const anah = s => [...s].sort().join(';');
     const gorulen = new Set([anah(dogru)]), yanlis = [];
     for (const a of [yanlisAday[0], ...OP.karistir(yanlisAday.slice(1))]) {
-      if (yanlis.length < 3 && a.length && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
+      if (yanlis.length < YS && a.length && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
     }
-    if (yanlis.length < 3) return null;
+    if (yanlis.length < YS) return null;
     const hepsi = OP.karistir([dogru, ...yanlis]);
     adim = L < 3
       ? `Kâğıt ikiye katlandı, delik iki kattan birden geçti. Açınca her deliğin, katlama çizgisinin öbür yanında aynadaki gibi bir eşi olur. Yani ${dogru.length} delik olur.`
@@ -795,13 +798,13 @@
     }
     const gorulen = new Set([kanonD]), yanlis = [];
     for (const a of [...OP.karistir(adaylar), ...OP.karistir(yedek)]) {
-      if (yanlis.length >= 3) break;
+      if (yanlis.length >= YS) break;
       const kn = hKanon(a);
       if (gorulen.has(kn) || oturur(a, parcalar)) continue;
       gorulen.add(kn);
       yanlis.push(a);
     }
-    if (yanlis.length < 3) return null;
+    if (yanlis.length < YS) return null;
     const c = 80 / PN;
     const goster = h => (L === 3 ? hDonler(h)[OP.rastgele(0, 3)] : h);
     const hepsi = OP.karistir([butun, ...yanlis]);
@@ -833,9 +836,9 @@
     if (tur === 'iniCik') { const b = OP.rastgele(1, 8); dizi = [b]; for (let i = 1; i < 6; i++) dizi.push(dizi[i - 1] + (i % 2 ? 3 : -1)); kural = 'Sayılar bir 3 artıyor, bir 1 azalıyor.'; }
     if (tur === 'ortada') { const a = OP.sec([2, 3, 4]), b = OP.rastgele(0, 20 - 5 * a); dizi = [0, 1, 2, 3, 4, 5].map(i => b + a * i); eksik = OP.rastgele(1, 4); kural = `Her vagonda sayı ${a} artıyor; eksik vagon ortada.`; }
     const cevap = dizi[eksik];
-    const adaylar = OP.karistir([cevap - 1, cevap + 1, cevap - 2, cevap + 2, dizi[eksik - 1], cevap + 10].filter(n => n >= 0 && n <= 30 && n !== cevap));
-    const yanlis = [...new Set(adaylar)].slice(0, 3);
-    if (yanlis.length < 3) return null;
+    const adaylar = OP.karistir([cevap - 1, cevap + 1, cevap - 2, cevap + 2, cevap + 3, dizi[eksik - 1], cevap + 10].filter(n => n >= 0 && n <= 30 && n !== cevap));
+    const yanlis = [...new Set(adaylar)].slice(0, YS);
+    if (yanlis.length < YS) return null;
     const hepsi = OP.karistir([cevap, ...yanlis]), renk = OP.karistir(RENK.slice());
     const onceki = eksik > 0 ? dizi[eksik - 1] : null, fark = onceki !== null ? cevap - onceki : 0;
     const hesap = tur === 'tekrar' ? `Sıradaki ${cevap}.`
@@ -860,8 +863,8 @@
     const i = OP.rastgele(0, n - 2), j = OP.rastgele(0, n - 1);
     const adaylar = [degis(i, i + 1), degis(0, n - 1), d.map((e, k) => (k === j ? yeni : e)), d.slice().reverse(), [...d.slice(1), d[0]], degis(OP.rastgele(0, n - 1), OP.rastgele(0, n - 1))];
     const gorulen = new Set([d.join('')]), yanlis = [];
-    for (const a of OP.karistir(adaylar)) if (yanlis.length < 3 && !gorulen.has(a.join(''))) { gorulen.add(a.join('')); yanlis.push(a); }
-    if (yanlis.length < 3) return null;
+    for (const a of OP.karistir(adaylar)) if (yanlis.length < YS && !gorulen.has(a.join(''))) { gorulen.add(a.join('')); yanlis.push(a); }
+    if (yanlis.length < YS) return null;
     const hepsi = OP.karistir([d, ...yanlis]);
     return {
       ezber: kartlar(d), ezberSure: 2000 + n * 1000, ezberSoz: 'Bu kartlara iyi bak, sırasını aklında tut!',
@@ -887,8 +890,8 @@
       adaylar.push(resim.map((o, x) => (x === n ? { ...o, s: OP.sec(S.filter(s => s !== o.s)) } : o)));     // şekli değişmiş
     }
     const gorulen = new Set([anah(resim)]), yanlis = [];
-    for (const a of OP.karistir(adaylar)) if (yanlis.length < 3 && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
-    if (yanlis.length < 3) return null;
+    for (const a of OP.karistir(adaylar)) if (yanlis.length < YS && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
+    if (yanlis.length < YS) return null;
     const hepsi = OP.karistir([resim, ...yanlis]);
     return {
       ezber: `<div class="bs-dizi"><div class="bs-kutu bs-genis">${tahta(resim)}</div></div>`, ezberSure: 6000 + L * 1000,
@@ -907,6 +910,7 @@
     meyve: { ad: 'meyve', o: { '🍎': 'elma', '🍌': 'muz', '🍇': 'üzüm', '🍓': 'çilek', '🍒': 'kiraz', '🍐': 'armut', '🍉': 'karpuz', '🍍': 'ananas' } },
     tasit: { ad: 'taşıt', o: { '🚗': 'araba', '🚌': 'otobüs', '🚲': 'bisiklet', '✈️': 'uçak', '🚂': 'tren', '🚢': 'gemi', '🚁': 'helikopter', '🛵': 'motosiklet' } },
     giysi: { ad: 'giysi', o: { '👕': 'tişört', '👖': 'pantolon', '👗': 'elbise', '🧦': 'çorap', '🧢': 'şapka', '👟': 'ayakkabı', '🧤': 'eldiven', '🧣': 'atkı' } },
+    calgi: { ad: 'müzik aleti', o: { '🥁': 'davul', '🎸': 'gitar', '🎺': 'trompet', '🎻': 'keman', '🎹': 'piyano', '🎷': 'saksafon' } },
   };
   const emSvg = e => svg(`<text x="50" y="54" class="bs-em-buyuk">${e}</text>`);
   const sepet = icerik => `<div class="bs-sepet">${icerik.map(x => `<div class="bs-kutu">${x}</div>`).join('')}</div>`;
@@ -929,27 +933,27 @@
       const kural = OP.sec(['renk', 'sekil', 'sayi']);
       if (kural === 'renk') {
         uyeler = [0, 1, 2, 3].map(i => ({ s: S[i], r: R[0] }));
-        yanlis = [{ s: S[4], r: R[1] }, { s: S[0], r: R[2] }, { s: S[5], r: R[3] }];
+        yanlis = [{ s: S[4], r: R[1] }, { s: S[0], r: R[2] }, { s: S[5], r: R[3] }, { s: S[1], r: R[4] }];
         aciklama = `Sepettekilerin hepsi ${RENK_AD[R[0]]}; şekilleri farklı. Seçeneklerden ${RENK_AD[R[0]]} olan yalnız ${SEKIL_AD[uyeler[3].s]}.`;
       } else if (kural === 'sekil') {
         uyeler = [0, 1, 2, 3].map(i => ({ s: S[0], r: R[i] }));
-        yanlis = [{ s: S[1], r: R[4] }, { s: S[2], r: R[0] }, { s: S[3], r: R[5] }];
+        yanlis = [{ s: S[1], r: R[4] }, { s: S[2], r: R[0] }, { s: S[3], r: R[5] }, { s: S[4], r: R[1] }];
         aciklama = `Sepettekilerin hepsi ${SEKIL_AD[S[0]]}; renkleri farklı. Seçeneklerdeki tek ${SEKIL_AD[S[0]]}, ${RENK_AD[uyeler[3].r]} olan.`;
       } else {
         const n = OP.rastgele(2, 7);
         uyeler = [0, 1, 2, 3].map(i => ({ n, r: R[i] }));
-        yanlis = OP.karistir([n - 1, n + 1, n + 2, n - 2].filter(x => x >= 1 && x <= 9)).slice(0, 3).map((x, i) => ({ n: x, r: R[(i + 4) % 6] }));
+        yanlis = yakinSayilar(n, 1, 9).map((x, i) => ({ n: x, r: R[(i + 4) % 6] }));
         aciklama = `Sepetteki kartların hepsinde ${n} nokta var; renkleri farklı. Seçeneklerden yalnız birinde ${n} nokta var.`;
       }
     } else {
       // İki kural birden: dış rengi aynı VE içinde aynı küçük şekil var; yanlışlar kurallardan yalnız birine uyar
       const ic = { s: S[5], r: '#fff' };
       uyeler = [0, 1, 2, 3].map(i => ({ s: S[i], r: R[0], ic }));
-      yanlis = [{ s: S[4], r: R[0], ic: { s: S[5] === 'daire' ? 'kare' : 'daire', r: '#fff' } }, { s: S[1], r: R[1], ic }, { s: S[2], r: R[2], ic: { s: S[3], r: '#fff' } }];
+      yanlis = [{ s: S[4], r: R[0], ic: { s: S[5] === 'daire' ? 'kare' : 'daire', r: '#fff' } }, { s: S[1], r: R[1], ic }, { s: S[2], r: R[2], ic: { s: S[3], r: '#fff' } }, { s: S[4], r: R[3], ic }];
       aciklama = `Sepettekilerin hepsi ${RENK_AD[R[0]]} ve hepsinin içinde ${SEKIL_AD[S[5]]} var. İki kurala birden uyan yalnız ${RENK_AD[R[0]]} ${SEKIL_AD[uyeler[3].s]}. Ötekiler kurallardan birine uymuyor.`;
     }
     const sec = [uyeler[3], ...yanlis];
-    if (new Set(sec.map(anahtar)).size < 4) return null;
+    if (new Set(sec.map(anahtar)).size < YS + 1) return null;
     const hepsi = OP.karistir(sec);
     return { soru: sepet(uyeler.slice(0, 3).map(f => svg(fig(f)))), secenek: hepsi.map(f => svg(fig(f))), dogru: hepsi.indexOf(uyeler[3]), aciklama };
   };
@@ -982,7 +986,7 @@
   }
 
   U.dikkat = L => {
-    const N = L === 3 ? 4 : 3, k = L === 1 ? 4 : L === 2 ? 6 : 8;
+    const N = L === 3 ? 4 : 3, k = L === 1 ? 5 : L === 2 ? 6 : 8;
     const items = sahne(N, k, L > 1);
     const anah = its => its.map(o => `${o.y}${o.s}${o.r}${o.d}`).sort().join('|');
     if (Math.random() < 0.5) {
@@ -990,9 +994,9 @@
       const j = OP.rastgele(0, k - 1), yeni = kucukDegisim(items[j], L);
       if (items.some((o, i) => i !== j && o.s === yeni.s && o.r === yeni.r)) return null; // değişen şekil başka bir şekle benzemesin
       const sag = items.map((o, i) => (i === j ? yeni : o));
-      const digerleri = OP.karistir(items.filter((_, i) => i !== j)).slice(0, 3);
+      const digerleri = OP.karistir(items.filter((_, i) => i !== j)).slice(0, YS);
       const hepsi = OP.karistir([items[j], ...digerleri]);
-      if (new Set(hepsi.map(o => `${o.s}${o.r}${o.d}`)).size < 4) return null; // aynı görünen iki seçenek olmasın
+      if (new Set(hepsi.map(o => `${o.s}${o.r}${o.d}`)).size < YS + 1) return null; // aynı görünen iki seçenek olmasın
       return {
         soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis bs-buyuk">${tahtaN(items, N)}</div><div class="bs-ok">↔</div><div class="bs-kutu bs-genis bs-buyuk">${tahtaN(sag, N)}</div></div>`,
         yonerge: 'İki resim arasında bir fark var. Hangi şekil değişti?',
@@ -1002,18 +1006,18 @@
     }
     // Aynısını bul: seçeneklerden yalnız biri hedefin tıpatıp aynısı
     const gorulen = new Set([anah(items)]), yanlis = [], notlar = [];
-    for (let t = 0; t < 30 && yanlis.length < 3; t++) {
+    for (let t = 0; t < 30 && yanlis.length < YS; t++) {
       const j = OP.rastgele(0, k - 1), yeni = kucukDegisim(items[j], L);
       const w = items.map((o, i) => (i === j ? yeni : o));
       if (!gorulen.has(anah(w))) { gorulen.add(anah(w)); yanlis.push(w); notlar.push(degisimAd(items[j], yeni)); }
     }
-    if (yanlis.length < 3) return null;
+    if (yanlis.length < YS) return null;
     const hepsi = OP.karistir([items, ...yanlis]);
     return {
       soru: `<div class="bs-dizi"><div class="bs-kutu bs-genis bs-vurgu bs-buyuk">${tahtaN(items, N)}</div></div>`,
       yonerge: 'Üstteki resmin tıpatıp aynısı hangisi?',
       secenek: hepsi.map(w => tahtaN(w, N)), dogru: hepsi.indexOf(items),
-      aciklama: `Doğru resimde her şekil aynı yerde, aynı renkte ve aynı biçimde. Ötekilerde birer küçük fark var: birinde ${notlar[0]}, birinde ${notlar[1]}, birinde de ${notlar[2]}.`,
+      aciklama: `Doğru resimde her şekil aynı yerde, aynı renkte ve aynı biçimde. Ötekilerde birer küçük fark var: ${notlar.map(x => `birinde ${x}`).join(', ')}.`,
     };
   };
 
@@ -1023,7 +1027,7 @@
     const S = OP.karistir(SEKILLER.slice()).slice(0, 3), R = OP.karistir(RENK.slice()).slice(0, 3);
     let say, kural;
     if (L === 1) { const a = [1, 2, 3].map(() => OP.rastgele(1, 4)); say = (y, x) => a[y] + x; kural = 'Her satırda şekil sayısı birer artıyor.'; }
-    else if (L === 2) { say = (y, x) => (y + 1) * (x + 1); kural = 'Her satırda sayı, satırın ilk sayısı kadar artıyor: ilk satır birer, ikinci satır ikişer, üçüncü satır üçer.'; }
+    else if (L === 2) { const a = [0, 1, 2].map(() => OP.rastgele(1, 3)), d = OP.karistir([1, 2, 3]); say = (y, x) => a[y] + d[y] * x; kural = `Her satır kendi içinde hep aynı sayıda artıyor: ilk satır ${d[0]}, ikinci satır ${d[1]}, üçüncü satır ${d[2]} artıyor.`; }
     else { const a = [0, 1, 2].map(() => OP.rastgele(1, 4)), b = [0, 1, 2].map(() => OP.rastgele(1, 5)); say = (y, x) => (x === 0 ? a[y] : x === 1 ? b[y] : a[y] + b[y]); kural = 'Her satırda ilk iki kutudaki şekiller toplanınca üçüncü kutu çıkıyor.'; }
     for (let y = 0; y < 3; y++) if (say(y, 2) > 9) return null;
     const cevap = say(2, 2);
@@ -1031,8 +1035,8 @@
     for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) izgara.push(y === 2 && x === 2 ? BOS : `<div class="bs-kutu">${cokluSekil(say(y, x), S[y], R[y])}</div>`);
     const adaylar = [[cevap - 1, S[2]], [cevap + 1, S[2]], [cevap - 2, S[2]], [cevap + 2, S[2]], [cevap, S[1]], [cevap, S[0]]].filter(([n]) => n >= 1 && n <= 9);
     const gorulen = new Set([cevap + S[2]]), yanlis = [];
-    for (const a of OP.karistir(adaylar)) if (yanlis.length < 3 && !gorulen.has(a[0] + a[1])) { gorulen.add(a[0] + a[1]); yanlis.push(a); }
-    if (yanlis.length < 3) return null;
+    for (const a of OP.karistir(adaylar)) if (yanlis.length < YS && !gorulen.has(a[0] + a[1])) { gorulen.add(a[0] + a[1]); yanlis.push(a); }
+    if (yanlis.length < YS) return null;
     const dogruA = [cevap, S[2]], hepsi = OP.karistir([dogruA, ...yanlis]);
     const son = L === 3 ? `${say(2, 0)} + ${say(2, 1)} = ${cevap}` : `${say(2, 0)}, ${say(2, 1)}, sonra ${cevap}`;
     return {
@@ -1060,8 +1064,8 @@
     const dizi = [0, 1, 2, 3].map(i => (bas + adim * i + 1440) % 720), cevap = (bas + adim * 4 + 1440) % 720;
     const adaylar = [cevap + 60, cevap - 60, cevap + 30, cevap - 30, dizi[3], cevap + 360].map(x => (x + 720) % 720);
     const yanlis = [...new Set(adaylar)].filter(x => x !== cevap);
-    if (yanlis.length < 3) return null;
-    const hepsi = OP.karistir([cevap, ...OP.karistir(yanlis).slice(0, 3)]);
+    if (yanlis.length < YS) return null;
+    const hepsi = OP.karistir([cevap, ...OP.karistir(yanlis).slice(0, YS)]);
     const adimAd = adim === 60 ? 'bir saat ileri' : adim === 30 ? 'yarım saat ileri' : adim === 120 ? 'iki saat ileri' : adim === 90 ? 'bir buçuk saat ileri' : 'bir saat geri';
     return {
       soru: `<div class="bs-dizi">${dizi.map(d => `<div class="bs-kutu">${saatSvg(d)}</div>`).join('')}${BOS}</div>`,
@@ -1096,8 +1100,8 @@
     else adaylar.push([[4, 'yildiz', '#f1c40f']], [[yer(4, bas, adim + 1, yon), 'yildiz', '#f1c40f']]);
     const anah = k => k.map(x => x.join()).join('|');
     const gorulen = new Set([anah(dogruK)]), yanlis = [];
-    for (const a of OP.karistir(adaylar)) if (yanlis.length < 3 && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
-    if (yanlis.length < 3) return null;
+    for (const a of OP.karistir(adaylar)) if (yanlis.length < YS && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
+    if (yanlis.length < YS) return null;
     const hepsi = OP.karistir([dogruK, ...yanlis]);
     const yonAd = yon > 0 ? 'saat yönünde' : 'saatin tersine';
     return {
@@ -1124,8 +1128,8 @@
     const adaylar = [A, B, L === 3 ? birlesim : cevap.slice(1), [...cevap, bosYer[0]], cevap.filter((_, i) => i !== 1), ortak.length ? ortak : [bosYer[1], bosYer[2]]];
     const anah = s => [...s].sort((a, b) => a - b).join(',');
     const gorulen = new Set([anah(cevap)]), yanlis = [];
-    for (const a of OP.karistir(adaylar)) if (yanlis.length < 3 && a.length && a.every(x => x !== undefined) && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
-    if (yanlis.length < 3) return null;
+    for (const a of OP.karistir(adaylar)) if (yanlis.length < YS && a.length && a.every(x => x !== undefined) && !gorulen.has(anah(a))) { gorulen.add(anah(a)); yanlis.push(a); }
+    if (yanlis.length < YS) return null;
     const hepsi = OP.karistir([cevap, ...yanlis]);
     return {
       soru: `<div class="bs-dizi"><div class="bs-kutu">${cizgiKart(A, nokta)}</div><div class="bs-ok">+</div><div class="bs-kutu">${cizgiKart(B, nokta)}</div>${OK}${BOS}</div>`,
@@ -1291,7 +1295,7 @@
   function tanisma() {
     rehber(`Merhaba ${OP.isim}!`,
       `Ben Bilge Baykuş. Seninle şekillerle, renklerle, sayılarla, saatlerle ve küplerle dolu bir zeka oyunu oynayacağız.<br>
-      Her turda sana ne yapacağını ben söyleyeceğim. Önce beni dikkatle dinle, sonra aşağıdaki dört resimden doğru olana dokun.<br>
+      Her turda sana ne yapacağını ben söyleyeceğim. Önce beni dikkatle dinle, sonra aşağıdaki beş resimden doğru olana dokun.<br>
       Sözümü kaçırırsan hoparlöre dokun, tekrar söylerim. Hadi önce üç deneme turu yapalım!`,
       'Deneme turlarına başla ▶', ornekler);
   }
